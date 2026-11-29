@@ -1,0 +1,431 @@
+CG42 for the Casio fx-CG50
+=========================
+
+Version 3.5. See PROJECT_STATUS.md for current verification and next work.
+
+CG42 is based on Free42 3.5.4 by Thomas Okken. CG42 is distributed under
+the GNU General Public License, version 2. See COPYING for the license
+and warranty terms. Release downloads include the corresponding source
+and notices for the linked third-party components.
+
+Build with the existing fxSDK, gint, CMake, and SuperH toolchain:
+
+    fxsdk build-cg
+
+The build produces CG42.g3a. It compiles the local Free42 3.5.4
+source in FP_BINARY mode and extracts its bundled conversion code into
+build-cg. If the upstream tree is elsewhere, configure with:
+
+    fxsdk build-cg -c -- -DFREE42_SOURCE_DIR=/path/to/free42
+    fxsdk build-cg
+
+On fx-CG50 units with the newer display, use a gint build that includes
+upstream display fix 2700096. The v3.5 binary uses that fix on top
+of gint 2.11.0 (badbd0f), with the SDK's matching headers and linker
+scripts. To select an ABI-compatible local gint archive without changing
+the installed SDK, configure after the first fxSDK build:
+
+    cmake -S . -B build-cg -DCG42_GINT_LIBRARY=/absolute/path/to/libgint-cg.a
+    fxsdk build-cg
+
+With CG42_GINT_LIBRARY empty, the build uses the SDK's installed gint.
+The v3.5 source archive includes the patched gint source and build steps.
+
+Run the automated emulator smoke test after building:
+
+    python3 tests/emulator-smoke.py
+
+It uses ../emuCasioCalc/build/emucasiocalc by default. Pass --emulator
+to select another executable. The test uses isolated emulator storage and
+Python Pillow to check recorded menu transitions frame by frame.
+
+For a full keypad sweep and a broader screen regression test, run:
+
+    python3 tests/emulator-keyboard.py
+
+The suite exercises all 50 keys in the plain and shifted layers, all
+launcher entries, menu paging and return paths, ALPHA groups, and
+representative prompts and editors. It compares the settled screens
+and checks recorded transitions for intermediate frames, such as
+softkeys flashing in the stack area. The coverage includes selected
+menu actions. The smoke test and programming sample check command
+results separately.
+
+The script prints the locations of failing cases' GIF recordings, PNG
+checkpoints, key sequences, and logs. Use `--filter CLEAR` to repeat
+matching cases and `--keep-all` to save passing recordings too.
+Use the fx-CG50 for final checks of LCD timing, key overlap, and wake.
+
+Open CG42.g3a in emuCasioCalc. The add-in restores its last saved session or initializes a fresh Free42
+core on first launch. The idle display shows T, Z, Y, and X.
+The native display area retains Free42 prompts and live entry. Use digits, decimal
+point, (-), and the four arithmetic keys. EXE is ENTER, DEL is Free42
+backspace, and AC/ON is CLX. EXIT cancels command entry or leaves program mode.
+Press EXIT at the normal stack to save and leave, or SHIFT+EXIT (QUIT) to
+leave without saving. Key repeat is
+currently unavailable. The printed scientific keys
+provide square / square root, power / nth root, log / 10^X, ln / e^X,
+sin / asin, cos / acos, tan / atan, and exponent entry / pi. The two
+shifted parentheses give cube root and reciprocal. SHIFT+0 pushes i.
+Tap SHIFT before the second key. Trig uses Free42's current angle mode.
+
+OPTN and SHIFT+4 (CATLG) open Free42's CATALOG. MENU offers STAT,
+PROB, FLAGS, BASE, CONV (conversions), and MODES on F1-F6.
+On the second page, F1-F6 open TIME, PGM.FCN, CUSTOM, SOLVE, INTEG,
+and ASSIGN. The third page opens CPLX on F1. SHIFT+2 opens Mat and SHIFT+1 opens the list operations
+in the native STR catalog.
+SHIFT+5 (FRMT) opens Free42's display format menu.
+SHIFT+DEL opens CLEAR despite the printed UNDO label. Choosing a
+clear action is a separate step.
+SHIFT+MENU opens Setup from the stack. F1-F6 select the six
+displayed slots only while a menu is active. Menu labels are positioned
+along the bottom edge. UP and DOWN page menus that
+support scrolling. Scientific keys keep their operation bindings while a
+menu is open.
+
+Unshifted ( exchanges X and Y, ) rolls down, and comma rolls up.
+SHIFT+EXE recalls LAST X. X,T opens XEQ. Press ALPHA at the XEQ
+prompt to type a command or program name with the printed red keys.
+From the stack, ALPHA opens the native alpha register.
+
+SHIFT+X,T (ang) opens an angle selector. F1-F3 choose DEG, RAD, or
+GRAD, and EXIT cancels. The active unit is always shown above the stack.
+
+Use a b/c for simple fraction entry or SHIFT+a b/c for mixed entry.
+LEFT and RIGHT select fields, DEL edits, (-) applies the sign to the
+whole fraction, EXE confirms, and EXIT cancels. A fitting integer already
+being entered can seed the first field. The editor accepts up to six
+digits for the whole part or numerator and four for the denominator.
+
+F<>D toggles X between decimal and fraction display. SHIFT+F<>D
+requests an improper fraction. The display uses denominators up to
+9999 and marks an approximation with ~. If no close fraction fits,
+the native display remains visible. All arithmetic uses the stored
+Free42 binary value. The printed Ans shortcut is still unassigned.
+
+The build uses size optimization to fit the core in the add-in ROM region.
+It enables floating-point printf support and generates a build-local copy
+of the upstream formatter with fixed precisions for two scientific-format
+calls. With the installed fxlibc, variable precision in those calls
+produced a wrong display even though the X register held 5.
+
+Port design
+-----------
+
+Use the upstream Free42 C++ core in FP_BINARY mode. The initial source
+reference is the Free42 3.5.4 snapshot in ../free42-org/free42.
+This project is independent of Simple RPN.
+
+Follow the CG50's printed keyboard legends wherever practical and give
+Free42's menus the six physical softkeys. The normal calculator view
+shows T, Z, Y, and X, with room for prompts and the active softkey row.
+Use the CG50's printed ALPHA letters for text entry. Use the arrow
+key (->) for R/S and SHIFT+VARS for PRGM. VARS opens Free42 RCL and
+SHIFT+-> opens Free42 STO. These keys use the existing Free42 command
+entry. Tap ALPHA at an empty STO or RCL prompt to type a name using the
+red A-Z keys. DEL edits the name, EXE accepts it, and EXIT cancels.
+Tap ALPHA again at an empty name prompt to return to numbered entry.
+There is no separate CG50 register interface.
+SHIFT+MENU opens Setup. F1 opens Clock and F2 opens Programs.
+
+SHIFT+AC/ON stops a running or paused program and suspends the device.
+AC/ON wakes into the same Free42 session with the program stopped.
+The wake press is consumed so it does not clear X. Suspend keeps
+the session in memory. Idle EXIT saves it to storage.
+
+The four-register view and direct ALPHA for STO/RCL are implemented.
+Programs transfers Free42 RAW files through the CG42PROG storage folder.
+CG42 maintains a single session. There is no Save As, state-file picker,
+or desktop Free42 state import.
+Preserve upstream licensing and notices when integrating Free42.
+
+See doc/cg42-flags-and-registers.md for flag meanings, SIZE,
+and indirect access to numbered registers.
+
+Session storage
+---------------
+
+Idle EXIT saves to CG42.sav at the root of calculator storage. CG42
+retains the previous good session as CG42.bak. SHIFT+EXIT leaves
+without a save or confirmation. Opening CG42 from the Casio menu
+reloads the latest usable snapshot after either action. In emuCasioCalc these files are under storage/fls0 in the
+emulator's working directory. CG42.tmp is an intermediate file used
+during a save. The loader uses committed snapshots only. New saves carry
+a CRC-32 over the entire Free42 state payload. CG42 can still open older
+saves, which have only Free42's original format checks. Earlier CG42
+builds require an older-format snapshot to restore a session.
+
+If the main snapshot cannot be loaded, CG42 tries the backup and reports
+recovery at launch. If neither can be loaded, it opens an empty session
+and reports the problem. A failed save leaves CG42 open with an error
+message. Press EXIT again to retry or SHIFT+EXIT to leave without
+saving. Closing the emulator window or interrupting power can lose
+changes since the last successful save.
+
+CG42 deviation register (Free42 3.5.4 baseline)
+----------------------------------------------
+
+Record every implemented difference from Free42 here, including CG50 key
+assignments, display and workflow changes, core extensions, and shell
+limitations. For new entries, record the date, the Free42 baseline behavior,
+the CG42 behavior and rationale, and any effects on programs or saved data.
+Keep proposals in doc/cg50-keyboard-design.md until they ship.
+
+Existing behavior recorded during the CG42 rename (2026-11-28)
+
+- Keyboard. The CG50 key map replaces the HP-42S layout. EXE is ENTER,
+  DEL is backspace, AC/ON is CLX, and (-) changes sign. Parentheses and
+  comma provide X<>Y, roll down, and roll up. SHIFT+EXE recalls LAST X.
+  VARS is RCL, SHIFT+arrow is STO, arrow is R/S, and SHIFT+VARS is PRGM.
+  Printed scientific keys use their primary and shifted functions as listed
+  in doc/cg42-user-manual.md. SHIFT is a shell-owned one-shot layer.
+- Menus. The six physical softkeys select native Free42 menu slots.
+  OPTN and SHIFT+4 open CATALOG, SHIFT+5 opens DISP, and SHIFT+DEL opens
+  CLEAR under the printed UNDO legend. Plain MENU adds a launcher for six
+  native menus. UP/DOWN page active menus. Scientific keys retain their
+  bindings while native softkeys are active.
+- Display. The CG50 screen adds T and Z above the native Free42 display,
+  moves the softkey labels to the bottom, retains Y while a native
+  calculator menu is visible, and shows angle mode and the
+  shell's SHIFT and ALPHA indicators. Free42's other annunciators are
+  currently unrendered.
+- Text entry. Ordinary STO/RCL prompts accept the CG50's printed red
+  letters through a direct ALPHA layer. Other text contexts still lack
+  that layer.
+- Lifecycle. Idle EXIT saves and returns to the Casio menu. SHIFT+AC/ON
+  suspends and AC/ON wakes. Key repeat is absent.
+- Platform services. The shell has no sound or printer output. Memory
+  reports zero, low-battery status is always false, the automatic random
+  seed is fixed, and elapsed milliseconds report zero. The shell defaults
+  to a decimal point, month-day-year dates, and a 24-hour clock. Free42
+  provides its own date and time format commands.
+- Build compatibility. CG42 uses Free42's binary core. The build-local
+  formatter change works around fxlibc's variable-precision scientific
+  formatting, preserving the intended Free42 display.
+
+
+2026-11-28: Added single-session persistence in CG50 storage. Free42
+serializes the core state. CG42 owns when it is saved and keeps a primary
+and one previous snapshot so it can recover from an interrupted or
+unreadable save. A staged file's Free42 header, footer, and CRC-32 are
+checked before it replaces the primary. The generated core_main.cc has a
+dated notice for the stream-based state API used by the CG42 shell. The
+stack, variables, programs, and Free42 settings survive a normal exit.
+Transient CG42 shell controls are reset on launch.
+
+2026-11-28: Updated the CG50 key event handling to finish an active
+calculator press before accepting an overlapping one. This preserves
+press order while using Free42's single-press API. Idle EXIT still
+saves and quits on physical release.
+
+2026-11-28: Added a checksummed CG42 container around Free42 session
+data. CG42 checks the stored payload before giving it to the Free42
+loader and tries the previous snapshot on failure. Existing CG42
+snapshots remain readable and the next save uses the checksummed format.
+
+2026-11-28: Mapped plain X,T to Free42 XEQ and the CG50 ALPHA key
+to the native alpha register and program text entry. Printed letters
+also work in XEQ, GTO, and LBL name prompts. The CG50 key map provides
+these shortcuts while Free42 handles name resolution, numeric labels,
+arguments, and program instructions. Existing programs and saved data
+use the same formats.
+
+2026-11-28: Routed CG50 UP and DOWN to Free42's native previous- and
+next-line actions in program mode. This fills a gap in the CG42 key map
+and preserves Free42's navigation and wraparound. Menu paging retains
+priority. There are no changes to program instructions or saved formats.
+
+2026-11-28: DATE and TIME now read the CG50 real-time clock. The
+shell accepts Free42's optional outputs and returns the date, weekday,
+and subsecond time in the formats the Free42 core expects. Programs and
+saved data retain their formats.
+
+2026-11-28: The shell now honors Free42's timeout requests with a
+gint timer. PSE resumes automatically, and timed displays such as MEM
+clear on expiry. A calculator key can cancel a pending timeout through
+Free42's normal input handling. Program instructions are unchanged.
+
+2026-11-28: Added a CG42 TIME menu on page two of the MENU launcher.
+Free42 exposes calendar and clock functions in its TIME catalog and HMS
+functions elsewhere. CG42 groups DATE, DATE+, DDAYS, DOW, and TIME on
+one page and the two HMS conversions, HMS+, and HMS- on another.
+Selections dispatch the native commands. Both TIME pages let Free42
+handle number entry and EXE while the menu remains visible. Programs
+and saved data retain their formats.
+
+2026-11-28: Ordinary F1-F6 commands keep the menu open. CG42 enables
+Free42's sticky behavior for native plain-menu selections and retains
+its own TIME and angle pages. Free42 normally can dismiss a plain menu
+after one selection. Native prompt, submenu, and editor transitions
+remain in effect. Program instructions and saved formats are unaffected.
+
+2026-11-28: CG42's own menus now pass the parenthesis and comma
+keys through to Free42 for X<>Y, roll down, and roll up. This keeps
+stack operations available with a menu open, as in ordinary Free42
+calculator menus. Menu paging, program instructions, and saved formats
+are unaffected.
+
+2026-11-28: XEQ can now temporarily replace a CG42 menu with native
+program choices and command entry. This brings the CG42 menu behavior
+into line with native Free42 menus. Cancelling or finishing execution
+restores the same CG42 page unless the command opens a different native
+menu or editor. Program instructions and saved formats are unaffected.
+
+2026-11-28: Both CG42 TIME pages pass arithmetic and AC/ON through
+to Free42, alongside number entry and EXE. The current page stays
+visible. This gives the CG42 TIME menu the basic keypad behavior of a
+native calculator menu. Program and save formats are unaffected.
+
+2026-11-28: Expanded the program browsing display from Free42's two
+rows to up to five rows on the CG50. CG42 reuses Free42's program
+formatter and keeps the selected line in view. The native display
+handles live entry, prompts, and messages. The build-generated
+core_display.cc has a dated notice for the read-only listing API.
+Program execution, navigation, and saved formats are unaffected.
+
+2026-11-28: In the stopped program editor, plain UP/DOWN now browse
+when the visible menu has no paging action. Free42 normally routes
+plain arrows to an open menu. CG42 uses Free42's shifted navigation
+for this case and exposes it on SHIFT+UP/DOWN when a pageable menu is
+open. The arrow bindings do not execute program steps.
+
+2026-11-28: On a successful EXIT, CG42 requests gint restart support
+before returning to the Casio menu. This lets the menu select CG42 again
+and start the add-in again from the same saved data. It
+addresses Casio's default resume behavior for exited add-ins.
+
+2026-11-28: Added the printed SHIFT+AC/ON (OFF) shortcut using the
+Casio power-off routine through gint. CG42 stops running or paused
+programs before suspending and consumes the wake press to preserve X.
+It resumes the in-memory calculator session. Free42's programmable
+OFF command remains separate, and saved data formats are unchanged.
+
+2026-11-28: Added Set Clock on SHIFT+MENU. The CG50 shell validates
+the date and time, calculates the weekday, and writes the shared RTC.
+Free42 DATE and TIME continue to read the RTC through the existing
+callback. The clock runs independently of CG42's save files, so no
+session or program format changes are needed.
+
+2026-11-28: Added direct access to native PGM.FCN, CUSTOM, SOLVE,
+INTEG, and ASSIGN on the second CG42 launcher page. CUSTOM opens the
+menu in program mode, where Free42's shifted shortcut would insert an
+instruction. Printed ALPHA also serves MVAR, EDITN, ASSIGN, and ordinary
+program STO/RCL name entry. Free42 still handles command arguments,
+assignments, and program encoding.
+
+2026-11-28: SHIFT+2 (Mat) opens the native matrix menu and SHIFT+1
+(List) opens the list page of the native STR catalog. In the editor,
+the CG50 arrows use Free42's cell and element movement commands.
+SHIFT+UP/DOWN page the editor softkeys. Stack, programs, and saved
+data retain their Free42 formats.
+
+2026-11-28: Free42 exposes program import and export through its host
+interface. On the fx-CG50, SHIFT+MENU opens CG42 Setup with Clock on
+F1 and Programs on F2. Programs imports one or more programs and
+exports one at a time in Free42 RAW format through the CG42PROG
+storage folder, which is accessible over Casio USB storage. Import
+requires confirmation, a complete program END, and confirmation
+of any duplicate global label. It stages a recovery snapshot before
+changing the session. Export stages and verifies the file before
+installation and asks before replacing a destination. Calculator
+session files and RAW program encoding retain their existing formats.
+
+2026-11-29 — Free42 uses its decimal key for a period in ALPHA.
+CG42 uses the physical decimal key for space, matching the printed
+ALPHA legend. PUNC on ALPHA page 2 offers a period on F6. The double
+quote formerly in that slot is on F6 of MISC page 1. The letter pages
+use the native layout. Existing menu IDs and program encodings are
+preserved.
+
+2026-11-29 — The fx-CG50 EXIT workflow saves the session and opens
+the Casio main menu directly through gint. Selecting CG42 again
+resumes the live session if Casio kept it loaded. A fresh launch
+restores the saved session. This replaces the earlier gint restart
+loop for handling Casio menu reselection.
+
+2026-11-29 — CG42's dedicated ALPHA key opens name entry at
+the ISG and DSE prompts, using Free42's native named counter flow.
+Numbered register operands and program encoding stay the same.
+
+2026-11-29 — CG42 converts typed numbers to binary with Free42's
+bundled decimal128 converter. This avoids fxlibc scanner rounding that
+made some typed integers fail Free42's N! integer check. RAW import
+and session restore parse plain integer program literals directly.
+The factorial command and session format retain their Free42 behavior.
+
+2026-11-29 — CG42 shows the current page, page count, and arrow keys
+at the upper right of multi-page calculator menus. The shell uses its
+page groups and Free42's menu links and catalog row counts. Printed
+scientific keys use their ordinary and shifted mappings while CG42
+menus are open, consistent with native calculator menus. F1–F6 keep
+their softkey actions, and ALPHA entry keeps the letter bindings.
+
+2026-11-29 — Free42 accepts literal digits in ALPHA. CG42 defaults
+to the fx-CG50 red legends, including letters on the number keys.
+SHIFT+ALPHA toggles those ten keys between letters and literal digits
+inside ALPHA text and supported name prompts. The ALPHA 123 display
+marks digit entry. Free42 handles the text, name limits, and storage.
+
+2026-11-29 — CG42's calculator launcher, TIME, angle selector, and
+page indicators now use the compact Free42 softkey glyphs. The shell
+fits longer labels such as PGM.FCN with narrower horizontal spacing.
+Setup, Clock, and Programs use the system font for their longer text.
+
+2026-11-29 — CG42 adds CLΣ to the blank F3 slot on STAT page 2.
+The shortcut invokes the same Free42 command available from CLEAR
+and uses the normal program instruction when entered in PRGM mode.
+
+2026-11-29 — The HP-42S puts COMPLEX on shifted STO. CG42
+offers a CPLX submenu on launcher page 3 instead, with COMPLEX,
+RE, IM, →REC, →POL, ARG, ABS, CONJ, RECT, and POLAR. All slots use
+Free42's native commands and program encodings.
+
+2026-11-29 — At the stack, SHIFT+EXIT (QUIT) returns to the Casio
+menu without saving or asking for confirmation. Plain EXIT saves.
+Opening CG42 from the Casio menu uses the same snapshot loader after
+either action. OFF and AC/ON still suspend and resume the live session.
+
+2026-11-29 — EXIT from a top-level Free42 menu or prompt opened
+through CG42's MENU launcher returns to the launcher page that opened
+it. The child stays visible until the launcher is ready on key release.
+A direct shortcut that replaces the child also drops its launcher parent.
+Free42 handles EXIT in native submenus and at a program INPUT prompt.
+These navigation changes affect neither program encoding nor saved data.
+
+2026-11-29 — CG42 keeps launcher page two visible until F3 is released
+when opening CUSTOM from the stack. Free42 opens CUSTOM on key release.
+CG42 draws the finished native menu directly so the stack does not flash
+between the menus.
+
+Core and shell changes recorded on 2026-11-27
+
+2026-11-27: Added XROOT for the CG50's printed nth-root shortcut,
+SHIFT+^. Enter the radicand in Y and the degree in X. For example,
+27 EXE 3 SHIFT ^ returns 3. The command uses Free42's binary-result
+handling, including saving the degree in LAST X and dropping the stack.
+
+XROOT accepts real operands. A negative radicand requires an odd integer
+degree. Zero degree is invalid, and taking a negative-degree root of zero
+reports divide by zero. XROOT is interactive in this port and has no
+program opcode.
+
+The build generates modified copies of core_tables.h and core_tables.cc
+with dated change notices for XROOT, CBRT, and the imaginary unit. The generated core_phloat.cc also
+carries a dated notice for the fxlibc formatting change. The upstream
+checkout retains its original sources and GPLv2 COPYING file.
+
+2026-11-27: Added CBRT for the CG50's printed cube-root shortcut,
+SHIFT+(. It operates on a real X, including negative values, and saves
+the input in LAST X. Like XROOT, it is interactive with no program opcode.
+
+2026-11-27: Added the imaginary-unit constant on SHIFT+0. It pushes
+the complex value 0+i through Free42's constant-recall path. This is an
+RPN constant, not an expression token, and it has no program opcode.
+
+2026-11-27: Added a CG50 angle-mode shortcut on SHIFT+X,T. The shell
+shows a dedicated selector and dispatches the native DEG, RAD, or GRAD
+command. Scientific functions use the selected Free42 angle mode.
+
+2026-11-27: Added simple and mixed fraction entry and a fraction view
+for real X values. These are CG50 shell features. Fractions enter the
+stack as binary reals, and display toggles leave the stored value intact.

@@ -1,0 +1,28 @@
+# Build outputs and machine-local settings
+/build-cg/
+/dist/
+*.g3a
+/CMakeUserPresets.json
+/tests/__pycache__/
+
+# Calculator storage, session files, and program exports
+/storage/
+*.[sS][aA][vV]
+*.[fF]42
+*.[rR][aA][wW]
+CG42*.bak
+CG42*.tmp
+IMPORT.BAK
+EXPORT.BAK
+EXPORT.TMP
+
+# Deliberate sample states and programs
+!/samples/**/*.[sS][aA][vV]
+!/samples/**/*.[fF]42
+!/samples/**/*.[rR][aA][wW]
+
+# Private notes and credentials
+gh-token
+gh_token
+/LOCAL_HANDOFF.md
+/RELEASE_CHECKLIST.md
