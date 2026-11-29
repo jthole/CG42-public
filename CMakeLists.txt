@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(CG42 VERSION 3.5.0 LANGUAGES C CXX)
+project(CG42 VERSION 0.3.5 LANGUAGES C CXX)
 
 if(NOT FXSDK_PLATFORM_LONG STREQUAL "fxCG50")
     message(FATAL_ERROR "Use fxsdk build-cg to build the Casio fx-CG50 add-in.")
@@ -105,5 +105,5 @@ target_compile_definitions(cg42 PRIVATE FP_BINARY BID_BIG_ENDIAN=1 _GLIBCXX_INCL
 set_target_properties(cg42 PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS OFF)
 target_compile_options(cg42 PRIVATE -include "${CMAKE_CURRENT_BINARY_DIR}/core_tables.h" -Os -fno-exceptions -fno-rtti)
 target_link_libraries(cg42 PRIVATE Gint::Gint m)
-generate_g3a(TARGET cg42 OUTPUT "CG42.g3a" NAME "CG42" VERSION "03.05.0000"
+generate_g3a(TARGET cg42 OUTPUT "CG42.g3a" NAME "CG42" VERSION "00.03.0005"
     ICONS assets/icon-unselected.png assets/icon-selected.png)

@@ -1,6 +1,6 @@
 # CG42 project status
 
-Version 3.5. Last updated 2026-11-29.
+Version 0.3.5. Last updated 2026-11-29.
 
 CG42 is a Free42-based RPN calculator for the Casio fx-CG50. Preserve
 Free42 calculation and programming semantics where practical. Use the
@@ -55,7 +55,7 @@ including all 50 physical keys in both layers and all launcher entries.
 It checks recorded transitions as well as the settled screens. On the
 preceding build, opening CUSTOM from launcher page two briefly exposed
 the bare stack for about 110 ms in emulated time. The user reproduced
-the flash on the physical fx-CG50. In v3.5 the launcher stays visible
+the flash on the physical fx-CG50. In v0.3.5 the launcher stays visible
 until F3 is released, then CG42 draws CUSTOM directly. All 463 cases
 passed in the emulator, including CLEAR and PROB exits. The smoke and
 RAW program-transfer suites passed as well.
@@ -243,7 +243,7 @@ during that interval is unknown. The timing may be coincidental.
 
 See the [Free42 functionality roadmap](doc/free42-functionality-roadmap.md)
 for the remaining compatibility backlog. Earlier releases live in the
-private repository. The public v3.5 release uses a separate source
+private repository. The public v0.3.5 release uses a separate source
 snapshot to protect that history.
 
 1. **Verify native workflow shortcuts on hardware.** Test PGM.FCN,

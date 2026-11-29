@@ -1,7 +1,7 @@
 CG42 for the Casio fx-CG50
 =========================
 
-Version 3.5. See PROJECT_STATUS.md for current verification and next work.
+Version 0.3.5. See PROJECT_STATUS.md for current verification and next work.
 
 CG42 is based on Free42 3.5.4 by Thomas Okken. CG42 is distributed under
 the GNU General Public License, version 2. See COPYING for the license
@@ -20,7 +20,7 @@ build-cg. If the upstream tree is elsewhere, configure with:
     fxsdk build-cg
 
 On fx-CG50 units with the newer display, use a gint build that includes
-upstream display fix 2700096. The v3.5 binary uses that fix on top
+upstream display fix 2700096. The v0.3.5 binary uses that fix on top
 of gint 2.11.0 (badbd0f), with the SDK's matching headers and linker
 scripts. To select an ABI-compatible local gint archive without changing
 the installed SDK, configure after the first fxSDK build:
@@ -29,7 +29,7 @@ the installed SDK, configure after the first fxSDK build:
     fxsdk build-cg
 
 With CG42_GINT_LIBRARY empty, the build uses the SDK's installed gint.
-The v3.5 source archive includes the patched gint source and build steps.
+The v0.3.5 source archive includes the patched gint source and build steps.
 
 Run the automated emulator smoke test after building:
 
