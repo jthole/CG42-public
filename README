@@ -1,7 +1,7 @@
 CG42 for the Casio fx-CG50
 =========================
 
-Version 0.3.5. See PROJECT_STATUS.md for current verification and next work.
+Version 0.3.6 release. See PROJECT_STATUS.md for verification and release status.
 
 CG42 is based on Free42 3.5.4 by Thomas Okken. CG42 is distributed under
 the GNU General Public License, version 2. See COPYING for the license
@@ -72,8 +72,9 @@ Tap SHIFT before the second key. Trig uses Free42's current angle mode.
 OPTN and SHIFT+4 (CATLG) open Free42's CATALOG. MENU offers STAT,
 PROB, FLAGS, BASE, CONV (conversions), and MODES on F1-F6.
 On the second page, F1-F6 open TIME, PGM.FCN, CUSTOM, SOLVE, INTEG,
-and ASSIGN. The third page opens CPLX on F1. SHIFT+2 opens Mat and SHIFT+1 opens the list operations
-in the native STR catalog.
+and ASSIGN. The third page opens CPLX on F1 and UNITS on F2 from the
+decimal stack. SHIFT+2 opens Mat and SHIFT+1
+opens the list operations in the native STR catalog.
 SHIFT+5 (FRMT) opens Free42's display format menu.
 SHIFT+DEL opens CLEAR despite the printed UNDO label. Choosing a
 clear action is a separate step.
@@ -128,10 +129,9 @@ Tap ALPHA again at an empty name prompt to return to numbered entry.
 There is no separate CG50 register interface.
 SHIFT+MENU opens Setup. F1 opens Clock and F2 opens Programs.
 
-SHIFT+AC/ON stops a running or paused program and suspends the device.
-AC/ON wakes into the same Free42 session with the program stopped.
-The wake press is consumed so it does not clear X. Suspend keeps
-the session in memory. Idle EXIT saves it to storage.
+SHIFT+AC/ON displays an OFF unavailable notice. Use EXIT to save and
+leave CG42, or SHIFT+EXIT to discard unsaved changes, then power off
+from the Casio menu.
 
 The four-register view and direct ALPHA for STO/RCL are implemented.
 Programs transfers Free42 RAW files through the CG42PROG storage folder.
@@ -192,8 +192,8 @@ Existing behavior recorded during the CG42 rename (2026-11-28)
 - Text entry. Ordinary STO/RCL prompts accept the CG50's printed red
   letters through a direct ALPHA layer. Other text contexts still lack
   that layer.
-- Lifecycle. Idle EXIT saves and returns to the Casio menu. SHIFT+AC/ON
-  suspends and AC/ON wakes. Key repeat is absent.
+- Lifecycle. Idle EXIT saves and returns to the Casio menu. Power off
+  from the Casio menu. Key repeat is absent.
 - Platform services. The shell has no sound or printer output. Memory
   reports zero, low-battery status is always false, the automatic random
   seed is fixed, and elapsed milliseconds report zero. The shell defaults
@@ -385,6 +385,37 @@ menu without saving or asking for confirmation. Plain EXIT saves.
 Opening CG42 from the Casio menu uses the same snapshot loader after
 either action. OFF and AC/ON still suspend and resume the live session.
 
+2026-12-01 — Free42 supports turning off from within the calculator.
+CG42 0.3.6 disables in-add-in power-off because waking after extended
+standby can cause the first attempt to leave to return to the add-in.
+SHIFT+AC/ON displays a notice. The OFF command stops its program and
+leaves CG42 open, retaining the RAW opcode and Free42's suspicious-OFF
+guard. Use EXIT to save and leave, or SHIFT+EXIT to discard changes,
+then power off from the Casio menu. The regular build uses the existing
+CG42 session files and format. The side-by-side candidate uses CG42NS
+session files.
+
+2026-11-30 — The separate CG42 Timer hardware test build uses the
+gint timer-based Casio menu handoff for stack EXIT and QUIT. Free42
+has no Casio menu handoff. CG42 v0.3.5 lets gint prefer the direct
+OS call, which has returned early on the test calculator. The test
+build keeps EXIT save and QUIT discard semantics and uses the same
+program encoding and snapshot format as v0.3.5 with its own
+CG42TMR.sav, CG42TMR.bak, and CG42TMR.tmp files.
+
+2026-11-30 — The CG42 Timer redraw test build gives the Casio
+key wait a one-second timeout. The first Timer build can leave the
+OS display visible after reselection until a key releases the wait.
+The timeout tests whether CG42 can restore its display without that
+key. This is an fx-CG50 shell change with the v0.3.5 program encoding
+and the same CG42 Timer session files.
+
+2026-11-30 — The separate CG42 Timer QUIT redraw test build submits
+a blank frame before the timer handoff copies the display into the
+Casio OS buffer. Free42 has no Casio handoff. The preceding CG42 Timer
+build could briefly show the discarded stack after reselection. This
+change keeps the same program encoding, session files and save policy.
+
 2026-11-29 — EXIT from a top-level Free42 menu or prompt opened
 through CG42's MENU launcher returns to the launcher page that opened
 it. The child stays visible until the launcher is ready on key release.
@@ -396,6 +427,48 @@ These navigation changes affect neither program encoding nor saved data.
 when opening CUSTOM from the stack. Free42 opens CUSTOM on key release.
 CG42 draws the finished native menu directly so the stack does not flash
 between the menus.
+
+2026-03-22 — CG42 adds interactive length, speed, volume and mass conversion.
+Free42's native CONV menu offers angle, time and coordinate conversions.
+CG42's separate UNITS menu uses the first unit key to label X and each
+subsequent unit key to convert it immediately. The label stays in the menu,
+including when paging between metric and gallon units in VOLUME. The old
+numeric X becomes LAST X on a successful conversion. This gives
+CG50 users a short path for common unit conversions while preserving the
+native CONV menu. Programs, RAW encoding and the saved-state format retain
+their existing behavior.
+
+2026-12-01 — CG42 expands UNITS to three pages with 18 categories.
+Free42's native CONV menu offers angle, time and coordinate conversions.
+CG42's interactive catalogue also covers customary, Imperial, SI and
+binary data units. It checks the input against absolute zero for absolute
+temperature and uses explicit angle units independently of the current
+angle mode. The catalogue makes direct conversions available from the
+CG50 softkeys. Unit labels are transient. Programs, RAW opcodes and
+saved data continue to use ordinary Free42 numbers.
+
+2026-12-01 — CG42 0.3.7 replaces VOLT with LIGHT in the interactive
+UNITS catalogue. Free42's native CONV menu has no photometry submenu.
+CG42 offers illuminance, luminous intensity, luminous flux and luminance
+in four groups so each unit list contains compatible conversions. X
+and LAST X retain ordinary numeric values, and programs, RAW encoding
+and session files use their existing formats.
+
+2026-12-01 — CG42 0.3.8 puts the reference unit on F1 in each interactive
+UNITS list, including each LIGHT group. Free42 offers its native CONV
+menu for angle, time and coordinate conversions. CG42 leads with the
+SI unit and its multiples and submultiples where available, followed by
+other metric or conventional units and then customary units. DATA starts
+with bit and places decimal units before binary ones. This gives users a
+predictable starting key across lists. Conversion factors, program
+encoding and saved data formats are unaffected by the key order.
+
+2026-03-22 — Restored number entry while the CG42 MENU launcher is open
+from the stack. Free42 handles digits, decimal point, exponent entry,
+and the sign, delete and EXE keys during entry. The launcher stays open
+so the user can choose a function after typing its operand. The launcher
+is a CG42 addition, and the change leaves program entry and saved data
+formats as before.
 
 Core and shell changes recorded on 2026-11-27
 
@@ -429,3 +502,9 @@ command. Scientific functions use the selected Free42 angle mode.
 2026-11-27: Added simple and mixed fraction entry and a fraction view
 for real X values. These are CG50 shell features. Fractions enter the
 stack as binary reals, and display toggles leave the stored value intact.
+
+2026-12-01 — CG42 0.3.6 includes the expanded UNITS catalogue and disables
+in-add-in standby and resume. SHIFT+AC/ON displays an OFF unavailable
+notice, and a programmable OFF stops its program while leaving CG42 open.
+Use the Casio menu to power off; selecting CG42 after wake loads the saved
+session. The existing CG42 session paths and data format are unchanged.

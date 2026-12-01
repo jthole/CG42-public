@@ -12,7 +12,7 @@ Reference points are the screenprint, [current key map](../src/keymap.cc), [shel
 |---|---|---|---|
 | F1–F6 | Select the corresponding displayed menu slot | Reserved | **Current.** Leave them idle with no menu. Scientific keys never select a softkey. Keep labels aligned along the bottom edge. Ordinary command selections keep the menu visible until EXIT. |
 | OPTN | CATALOG | Reserved | **Current.** Main discovery route for functions without a printed key. |
-| MENU | Three-page launcher including TIME, PGM.FCN, CUSTOM, SOLVE, INTEG, ASSIGN, and CPLX | Setup | **Current.** Use UP/DOWN to page the launcher from the stack or program listing. UP from page 1 wraps to CPLX on page 3. EXIT from a launched menu returns to its launcher page. SETUP from the stack opens Clock (F1) and Programs (F2). |
+| MENU | Three-page launcher including TIME, PGM.FCN, CUSTOM, SOLVE, INTEG, ASSIGN, CPLX, and UNITS | Setup | **Current.** UP from page 1 wraps to CPLX (F1) and UNITS (F2). UNITS opens from the decimal stack and offers 18 categories across three pages. Each list starts at F1 with its SI reference unit, or bit in DATA. Page 3 F6 opens LIGHT with four photometric groups, each starting with its SI unit. EXIT from a launched menu returns to its launcher page. SETUP from the stack opens Clock (F1) and Programs (F2). |
 | VARS | RCL | PRGM | **Current.** VARS is where to look up a stored variable. Shifted VARS follows the printed PRGM label. |
 | → | R/S | STO | **Current.** One-press stop remains reachable with a soft menu open. The arrow cues writing a value to a destination. |
 | SHIFT | Toggle the one-shot shifted layer | | **Current.** Keep the indicator visible while armed. |
@@ -20,7 +20,7 @@ Reference points are the screenprint, [current key map](../src/keymap.cc), [shel
 | EXIT | Back or cancel. At the stack, save and leave | QUIT without saving from the stack | **Current.** Opening CG42 from the Casio menu reloads the last usable save after either action. |
 | UP / DOWN | Browse program lines, or page a menu that supports it | Browse program lines in program mode | **Current.** Multi-page softkey menus show their page number and paging keys. Plain arrows still browse with a single-page menu open. Idle stack arrows remain unassigned. |
 | LEFT / RIGHT | Move between fraction fields | Reserved | **Current / proposed.** Also move within native matrix and list editors and Set Clock. The program listing uses only UP/DOWN. |
-| AC/ON | CLX while awake, wake while suspended | OFF | **Current.** OFF stops a running or paused program before suspension. Wake resumes the add-in with the program stopped and consumes the wake press. |
+| AC/ON | CLX | OFF unavailable | **Current.** SHIFT+AC/ON displays a notice. Leave CG42 and power off from the Casio menu. |
 | DEL | Free42 backspace | CLEAR | **Current.** Use Free42’s shifted backspace shortcut. The CG50 legend reads UNDO. |
 | EXE | ENTER or accept the current entry | LAST X | **Current.** In text entry, use EXE to accept the field. Reserve the printed CR action for a future multiline editor if one needs it. |
 | X,T | XEQ | DEG / RAD / GRAD selector | **Current.** XEQ opens native command and program entry. An open CG42 menu yields to XEQ and returns after cancellation or ordinary execution. The shifted key opens the angle selector. |
@@ -90,8 +90,8 @@ Start with named STO/RCL to make the printed red letters useful in everyday calc
    SOLVE, INTEG, and the printed List and Mat shortcuts are implemented.
    Physical arrows navigate the native array editor.
 4. **Programming and platform timing.** Add key repeat and execution
-   stepping. Basic SHIFT+AC/ON suspend and wake passed on hardware.
-   Check suspension during PSE on hardware.
+   stepping. Use the Casio menu to power off. Check EXIT and
+   QUIT after extended standby from that menu on hardware.
 5. **Additional shell features.** Add setup controls when there are actual
    preferences to expose. Define what updates Ans and how it interacts with
    LAST X before assigning the printed shortcut.

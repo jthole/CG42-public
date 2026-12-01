@@ -64,6 +64,19 @@ def check(emulator, addin, work):
     prompt_program.unlink()
     print("PASS EXIT cancels program INPUT without saving")
 
+    # LBL "T", OFF, 5, END. OFF stops before 5 and leaves CG42 usable.
+    off_program = folder / "00 Off.raw"
+    off_program.write_bytes(bytes.fromhex("c0 00 f2 00 54 8d 15 00 c0 00 0d"))
+    run(f"{PROGRAMS},{IMPORT_FIRST},EXE,{BACK_TO_STACK},"
+        "7,EXE,shot before-off.png,XOT,ALPHA,DIV,EXE,wait 300ms,shot after-off.png,"
+        "AC,shot usable.png")
+    run("7,EXE,AC,shot expected-off.png")
+    assert (work / "before-off.png").read_bytes() == (work / "after-off.png").read_bytes()
+    assert (work / "usable.png").read_bytes() == (work / "expected-off.png").read_bytes()
+    assert primary.read_bytes() == before_save
+    off_program.unlink()
+    print("PASS imported OFF stops its program and leaves the calculator responsive")
+
     # Cancel and confirm replacement. Even invalid existing files are preserved
     # until the user explicitly confirms the replacement.
     circ.write_bytes(b"original destination bytes")

@@ -25,11 +25,13 @@ constexpr int cg50_down = KEY_DOWN;
 #include "setup.h"
 #include "fraction.h"
 #include "session.h"
+#include "units.h"
 
 int free42_key_for(int physical_key, bool shifted);
 const char *free42_command_for(int physical_key, bool shifted);
 bool direct_alpha_active();
 bool is_basic_calculation_key(int physical_key);
+bool is_number_entry_key(int physical_key);
 bool toggle_label_alpha(int physical_key);
 const char *free42_alpha_for(int physical_key, bool digits);
 int cg42_native_menu_pages(int &page);
@@ -52,6 +54,7 @@ constexpr int native_key_width = 21;
 constexpr int program_top = native_top - 2 * row_height;
 constexpr int program_rows = 5;
 constexpr int program_columns = 22;
+constexpr int units_notice_top = 176;
 
 unsigned char native_bitmap[native_height][native_stride];
 
@@ -75,43 +78,15 @@ void cancel_timeout_for_key()
         core_timeout3(false);
 }
 
-void stop_for_suspend()
-{
-    if (program_running() || mode_interruptible != nullptr) {
-        cancel_timeout_for_key();
-        // An EXIT passed to GETKEY would push a key code and change X.
-        mode_getkey = false;
-        bool queued;
-        int repeat;
-        core_keydown(KEY_EXIT, &queued, &repeat);
-        if (!queued)
-            core_keyup();
-        set_running(false);
-        redisplay();
-    }
-    keybuf_tail = keybuf_head;
-}
-
-void suspend_until_wake()
-{
-    gint_poweroff(true);
-    // Allow two scans even at gint's minimum rate (64 Hz), then
-    // discard wake events and consume any remaining held press.
-    sleep_ms(32);
-    clearevents();
-    while (keydown(KEY_ACON))
-        waitevent(nullptr);
-}
-
 enum class ShellMenu {
     none, angle, functions, functions_more, functions_extra,
-    time_calendar, time_hms, complex, complex_more
+    time_calendar, time_hms, complex, complex_more, units
 };
 
 const char *const angle_modes[] = {"DEG", "RAD", "GRAD"};
 const char *const function_menus[] = {"STAT", "PROB", "FLAGS", "BASE", "CONV", "MODES"};
 const char *const more_menus[] = {"TIME", "PGM.FCN", "CUSTOM", "SOLVE", "INTEG", "ASSIGN"};
-const char *const extra_menus[] = {"CPLX"};
+const char *const extra_menus[] = {"CPLX", "UNITS"};
 const char *const complex_labels[] = {"COMPLEX", "RE", "IM", "\17REC", "\17POL", "ARG"};
 const char *const complex_commands[] = {"COMPLEX", "RE", "IM", "→REC", "→POL", "ARG"};
 const char *const complex_more[] = {"ABS", "CONJ", "RECT", "POLAR"};
@@ -379,9 +354,31 @@ void draw_program_listing()
     }
 }
 
-void update_display(bool shifted, ShellMenu shell_menu, bool alpha_digits, const char *notice)
+bool draw_unit_x(const char *unit)
+{
+    constexpr int capacity = 22;
+    char text[capacity + 1];
+    int length = 0;
+    xlabel2buf(text, sizeof text, &length);
+    length += vartype2string(stack[sp], text + length, sizeof text - length);
+    const int suffix_length = strlen(unit);
+    if (length + 1 + suffix_length > capacity)
+        return false;
+
+    text[length++] = '_';
+    memcpy(text + length, unit, suffix_length);
+    draw_hp_row(native_top + row_height, text, length + suffix_length);
+    return true;
+}
+
+void update_display(bool shifted, ShellMenu shell_menu, const UnitsMenu &units,
+                    bool alpha_digits, const char *notice)
 {
     static bool listing_was_visible = false;
+    static bool units_notice_visible = false;
+    if (units_notice_visible)
+        drect(0, units_notice_top, DWIDTH - 1, softkey_top - 1, C_WHITE);
+    units_notice_visible = false;
     const bool listing_visible = flags.f.prgm_mode && !program_running()
         && !mode_number_entry && !mode_command_entry && !mode_alpha_entry
         && !alpha_active() && !mode_clall && !flags.f.message && !flags.f.two_line_message
@@ -417,10 +414,18 @@ void update_display(bool shifted, ShellMenu shell_menu, bool alpha_digits, const
     int page = 0;
     int page_count = 0;
     const char *page_keys = "UP/DOWN";
-    if (shell_menu != ShellMenu::none) {
+    if (shell_menu == ShellMenu::units) {
+        const char *items[6];
+        const int count = units.labels(items);
+        draw_shell_menu(items, count);
+        page = units.page();
+        page_count = units.page_count();
+    } else if (shell_menu != ShellMenu::none) {
         const ShellPages group = find_shell_pages(shell_menu, page);
         const MenuItems items = group.pages[page].items;
-        draw_shell_menu(items.labels, items.count);
+        const int count = shell_menu == ShellMenu::functions_extra && flags.f.prgm_mode
+            ? 1 : items.count;
+        draw_shell_menu(items.labels, count);
         page_count = group.count;
     } else if (native_menu) {
         draw_native_rows(native_row_pixels, native_height, softkey_top);
@@ -436,18 +441,30 @@ void update_display(bool shifted, ShellMenu shell_menu, bool alpha_digits, const
         draw_hp_small_text(DWIDTH - 8 - hp_small_text_width(label) * scale,
                            0, label, scale, scale, C_BLACK);
     }
-    char fraction[23];
-    if (fraction_text(fraction))
-        draw_hp_row(native_top + row_height, fraction, strlen(fraction));
-    fraction_panel();
+    const char *unit_below = nullptr;
+    if (shell_menu == ShellMenu::units) {
+        const char *unit = units.unit();
+        if (unit != nullptr && !draw_unit_x(unit))
+            unit_below = unit;
+    } else {
+        char fraction[23];
+        if (fraction_text(fraction))
+            draw_hp_row(native_top + row_height, fraction, strlen(fraction));
+        fraction_panel();
+    }
 
     if (shifted)
         dtext(1, 2, C_BLACK, "SHIFT");
     if (direct_alpha_active())
         dtext(128, 2, C_BLACK, alpha_digits ? "ALPHA 123" : "ALPHA");
     drect(0, 201, DWIDTH - 1, softkey_top - 1, C_WHITE);
-    if (notice != nullptr)
+    if (notice != nullptr) {
         dtext(8, 201, C_BLACK, notice);
+    } else if (unit_below != nullptr) {
+        dtext(8, units_notice_top, C_BLACK, "X unit:");
+        dtext(62, units_notice_top, C_BLACK, unit_below);
+        units_notice_visible = true;
+    }
     dupdate();
 }
 
@@ -466,11 +483,11 @@ const char *save_failure_notice(SessionSave result)
 {
     switch (result) {
     case SessionSave::saved: return nullptr;
-    case SessionSave::open_failed: return "Save failed: cannot open CG42.tmp";
-    case SessionSave::write_failed: return "Save failed: cannot write CG42.tmp";
-    case SessionSave::verify_failed: return "Save failed: cannot verify CG42.tmp";
-    case SessionSave::backup_failed: return "Save failed: cannot update CG42.bak";
-    case SessionSave::install_failed: return "Save failed: cannot replace CG42.sav";
+    case SessionSave::open_failed: return "Save failed: cannot open staging file";
+    case SessionSave::write_failed: return "Save failed: cannot write staging file";
+    case SessionSave::verify_failed: return "Save failed: cannot verify staging file";
+    case SessionSave::backup_failed: return "Save failed: cannot update backup";
+    case SessionSave::install_failed: return "Save failed: cannot replace save";
     }
     return "Save failed";
 }
@@ -484,13 +501,14 @@ int main()
     const SessionLoad session = load_session();
     bool shifted = false;
     ShellMenu shell_menu = ShellMenu::none;
+    UnitsMenu units;
     bool alpha_digits = false;
     int alpha_command = CMD_NONE;
     const auto redraw = [&](const char *notice = nullptr) {
         const int command = mode_command_entry ? incomplete_command : CMD_NONE;
         if (!direct_alpha_active() || alpha_command != command)
             alpha_digits = false;
-        update_display(shifted, shell_menu, alpha_digits, notice);
+        update_display(shifted, shell_menu, units, alpha_digits, notice);
     };
     redraw(load_notice(session));
 
@@ -499,7 +517,6 @@ int main()
     bool enqueued = false;
     bool keep_running = false;
     ExitAction exit_on_release = ExitAction::none;
-    bool suspend_on_release = false;
     ShellMenu suspended_menu = ShellMenu::none;
     int previous_native_menu = MENU_NONE;
     const auto finish_menu_xeq = [&] {
@@ -540,7 +557,7 @@ int main()
         // Free42 only tracks one press. Commit the active key before
         // dispatching the next press, and ignore its later physical release.
         if (event.type == KEYEV_DOWN && active_key != 0) {
-            if (exit_on_release != ExitAction::none || suspend_on_release)
+            if (exit_on_release != ExitAction::none)
                 continue;
             deferred_press = event;
             event.type = KEYEV_UP;
@@ -563,13 +580,6 @@ int main()
             }
         } else if (event.type == KEYEV_UP && event.key == active_key) {
             active_key = 0;
-            if (suspend_on_release) {
-                suspend_on_release = false;
-                suspend_until_wake();
-                finish_menu_xeq();
-                redraw();
-                continue;
-            }
             if (exit_on_release != ExitAction::none) {
                 const ExitAction action = exit_on_release;
                 exit_on_release = ExitAction::none;
@@ -622,12 +632,42 @@ int main()
                 continue;
             }
             if (event.key == KEY_ACON && shifted) {
-                stop_for_suspend();
-                keep_running = false;
                 shifted = false;
-                active_key = event.key;
-                suspend_on_release = true;
+                redraw("OFF unavailable. Use the Casio menu.");
                 continue;
+            }
+            if (shell_menu == ShellMenu::units) {
+                const int slot = event.key - KEY_F1;
+                const bool arrow = event.key == cg50_up || event.key == cg50_down;
+                const bool softkey = slot >= 0 && slot < 6;
+                if (event.key == cg50_exit || (!shifted && (arrow || softkey))) {
+                    if (event.key == cg50_exit) {
+                        if (!units.back())
+                            shell_menu = ShellMenu::functions_extra;
+                    } else if (arrow) {
+                        units.turn_page(event.key == cg50_down ? 1 : -1);
+                    } else {
+                        cancel_timeout_for_key();
+                        units.select(slot);
+                    }
+                    shifted = false;
+                    active_key = event.key;
+                    enqueued = true; // UNITS handles the entire press.
+                    redraw();
+                    continue;
+                }
+                if (!shifted && is_number_entry_key(event.key))
+                    units.start_entry();
+                else if (!shifted && mode_number_entry && (event.key == KEY_NEG || event.key == KEY_DEL))
+                    units.clear_unit();
+                else if (!softkey && !arrow) {
+                    units = {};
+                    shell_menu = ShellMenu::none;
+                } else {
+                    shifted = false;
+                    redraw();
+                    continue;
+                }
             }
             if (shell_menu != ShellMenu::none && event.key == KEY_XOT && !shifted) {
                 suspended_menu = shell_menu;
@@ -636,15 +676,21 @@ int main()
             }
             const char *mapped_command = free42_command_for(event.key, shifted);
             const bool basic_key = is_basic_calculation_key(event.key);
+            const bool launcher_open = shell_menu == ShellMenu::functions
+                || shell_menu == ShellMenu::functions_more || shell_menu == ShellMenu::functions_extra;
+            const bool entry_key = is_number_entry_key(event.key)
+                || (mode_number_entry && (event.key == KEY_NEG || event.key == KEY_DEL || event.key == KEY_EXE));
             const bool menu_calculation = !shifted && basic_key
-                && (time_menu_open(shell_menu) || complex_menu_open(shell_menu));
+                && (time_menu_open(shell_menu) || complex_menu_open(shell_menu)
+                    || (launcher_open && !flags.f.prgm_mode && entry_key));
             const bool science_command = mapped_command != nullptr && (shifted || !basic_key);
             const bool arrow = event.key == cg50_up || event.key == cg50_down;
             const bool shifted_program_arrow = shifted && arrow && flags.f.prgm_mode
                 && !program_running() && !mode_command_entry && !alpha_active();
             const bool stack_key = event.key == KEY_LEFTP || event.key == KEY_RIGHTP
                 || event.key == KEY_COMMA;
-            if (shell_menu != ShellMenu::none && !menu_calculation && !stack_key
+            if (shell_menu != ShellMenu::none && shell_menu != ShellMenu::units
+                    && !menu_calculation && !stack_key
                     && !science_command && !shifted_program_arrow) {
                 int page;
                 const ShellPages group = find_shell_pages(shell_menu, page);
@@ -666,7 +712,17 @@ int main()
                     if (shell_menu == ShellMenu::functions_more && slot == 0) {
                         shell_menu = ShellMenu::time_calendar;
                     } else if (shell_menu == ShellMenu::functions_extra) {
-                        shell_menu = ShellMenu::complex;
+                        if (slot == 0) {
+                            shell_menu = ShellMenu::complex;
+                        } else if (!flags.f.prgm_mode) {
+                            if (core_menu() || get_base() != 10 || input_length != 0) {
+                                display_error(ERR_RESTRICTED_OPERATION);
+                                redisplay();
+                            } else {
+                                units = {};
+                                shell_menu = ShellMenu::units;
+                            }
+                        }
                     } else {
                         cancel_timeout_for_key();
                         int repeat;

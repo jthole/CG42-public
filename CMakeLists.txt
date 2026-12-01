@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(CG42 VERSION 0.3.5 LANGUAGES C CXX)
+project(CG42 VERSION 0.3.6 LANGUAGES C CXX)
 
 if(NOT FXSDK_PLATFORM_LONG STREQUAL "fxCG50")
     message(FATAL_ERROR "Use fxsdk build-cg to build the Casio fx-CG50 add-in.")
@@ -26,9 +26,9 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CONVERSION_ARC
 file(ARCHIVE_EXTRACT INPUT "${CONVERSION_ARCHIVE}" DESTINATION "${CONVERSION_DIR}")
 
 set(FREE42_CORE_SOURCES
-    core_commands1.cc core_commands2.cc core_commands3.cc
+    core_commands1.cc core_commands3.cc
     core_commands4.cc core_commands5.cc core_commands6.cc core_commands7.cc
-    core_helpers.cc core_keydown.cc
+    core_helpers.cc
     core_linalg1.cc core_linalg2.cc core_math1.cc core_math2.cc
     core_sto_rcl.cc core_variables.cc shell_spool.cc)
 list(TRANSFORM FREE42_CORE_SOURCES PREPEND "${FREE42_COMMON}/")
@@ -91,13 +91,34 @@ include(MenuLayout.cmake)
 include(State.cmake)
 include(ProgramDisplay.cmake)
 
+# Keep the RAW OFF opcode and the suspicious-OFF guard. Treat an allowed OFF
+# as a program stop so the core stays responsive while the add-in is open.
+set(OFF_COMMAND_SOURCE "${FREE42_COMMON}/core_commands2.cc")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OFF_COMMAND_SOURCE}")
+file(READ "${OFF_COMMAND_SOURCE}" off_commands)
+adapt_unary_core(off_commands "OFF command" [=[    set_running(false);
+    quitting = true;
+    shell_powerdown();
+    return ERR_NONE;
+}
+
+int docmd_key1g]=] [=[    return ERR_STOP;
+}
+
+int docmd_key1g]=])
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/core_commands2.cc"
+    CONTENT "// Modified by CG42 on 2026-12-01 to stop programs on OFF without powering down.
+${off_commands}" @ONLY)
+
 add_executable(cg42 src/main.cc src/keymap.cc src/xroot.cc src/fraction.cc src/session.cc
-    src/clock_setup.cc src/setup.cc src/program_transfer.cc
+    src/clock_setup.cc src/setup.cc src/program_transfer.cc src/units.cc
     "${CMAKE_CURRENT_BINARY_DIR}/core_globals.cc"
     "${CMAKE_CURRENT_BINARY_DIR}/core_main.cc"
+    "${CMAKE_CURRENT_BINARY_DIR}/core_keydown.cc"
     "${CMAKE_CURRENT_BINARY_DIR}/core_display.cc"
     "${CMAKE_CURRENT_BINARY_DIR}/core_tables.cc"
     "${CMAKE_CURRENT_BINARY_DIR}/core_phloat.cc"
+    "${CMAKE_CURRENT_BINARY_DIR}/core_commands2.cc"
     ${FREE42_CORE_SOURCES} "${CONVERSION_DIR}/intel-conv.cc")
 target_include_directories(cg42 PRIVATE "${FREE42_COMMON}" "${CONVERSION_DIR}")
 # Use fxlibc C headers directly in the freestanding C++ build.
@@ -105,5 +126,17 @@ target_compile_definitions(cg42 PRIVATE FP_BINARY BID_BIG_ENDIAN=1 _GLIBCXX_INCL
 set_target_properties(cg42 PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS OFF)
 target_compile_options(cg42 PRIVATE -include "${CMAKE_CURRENT_BINARY_DIR}/core_tables.h" -Os -fno-exceptions -fno-rtti)
 target_link_libraries(cg42 PRIVATE Gint::Gint m)
-generate_g3a(TARGET cg42 OUTPUT "CG42.g3a" NAME "CG42" VERSION "00.03.0005"
-    ICONS assets/icon-unselected.png assets/icon-selected.png)
+option(CG42_TEST_BUILD "Package a side-by-side candidate with separate session files" OFF)
+if(CG42_TEST_BUILD)
+    target_compile_definitions(cg42 PRIVATE CG42_SESSION_BASENAME="CG42NS")
+    set(addin_file "work/diags/no-suspend-light/CG42NS.g3a")
+    set(addin_name "CG42 NS")
+    set(addin_version "00.03.0701")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/work/diags/no-suspend-light")
+else()
+    set(addin_file "CG42.g3a")
+    set(addin_name "CG42")
+    set(addin_version "00.03.0006")
+endif()
+generate_g3a(TARGET cg42 OUTPUT "${addin_file}" NAME "${addin_name}"
+    VERSION "${addin_version}" ICONS assets/icon-unselected.png assets/icon-selected.png)

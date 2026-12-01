@@ -129,11 +129,8 @@ def transitions():
         for key in keys.split():
             yield Transition(f"{name}-{key}", path, key)
 
-    # emuCasioCalc's PowerOff syscall returns immediately. A second AC
-    # would clear X because the emulator is already back in CG42.
-    yield Transition("emulated-off-return", STACK + ",SHIFT", "AC",
-                     "parent", STACK, audit=False)
-    yield Transition("quit-restores-snapshot", STACK + ",EXIT,wait 400ms,9,SHIFT", "EXIT",
+    yield Transition("off-disabled-notice", STACK + ",SHIFT", "AC")
+    yield Transition("quit-restores-snapshot", STACK + ",EXIT,wait 400ms,9,SHIFT", "EXIT,wait 400ms",
                      "parent", STACK, audit=False)
     yield Transition("alpha-digit-toggle", "ALPHA,SHIFT", "ALPHA")
     yield Transition("program-left-reserved", "SHIFT,VARS", "LEFT", "same")

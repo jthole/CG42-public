@@ -1,6 +1,7 @@
 """Run the CG42 menu, ALPHA, and timeout smoke test in emuCasioCalc."""
 
 import argparse
+from io import BytesIO
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -11,6 +12,13 @@ from PIL import Image, ImageSequence
 ROOT = Path(__file__).resolve().parents[1]
 TIME_MENU = "MENU,DOWN,F1"
 HMS_PAGE = f"{TIME_MENU},DOWN"
+UNITS = "MENU,UP,F2"
+LENGTH = f"{UNITS},F1"
+SPEED = f"{UNITS},F6"
+VOLUME = f"{UNITS},F3"
+MASS = f"{UNITS},F4"
+TEMP = f"{UNITS},UP,F1"
+EXIT_UNITS = "EXIT,EXIT,EXIT"
 XEQ_PROGRAM = "XOT,F1"
 BUILD_PROGRAM = (
     "SHIFT,VARS,XOT,ALPHA,ARROW,LOG,ARROW,EXE,wait 350ms,"
@@ -44,7 +52,317 @@ def check_menu_exit_frames(emulator, addin, work):
     print("PASS native menu EXIT redraws directly to stack, STAT or launcher", flush=True)
 
 
-def run_smoke_test(emulator, addin, work):
+def rows(screenshot, top, bottom):
+    with Image.open(BytesIO(screenshot)) as display:
+        scale = display.width // 396
+        return display.crop((0, top * scale, display.width, bottom * scale)).tobytes()
+
+
+def check_units(run, expect_equal):
+    (categories, metres, yards, paged, miles, reset, converted, recalled) = run(
+        f"5,{UNITS},shot categories.png,F1,F1,shot metres.png,DOWN,F5,shot yards.png,"
+        "UP,shot paged.png,DOWN,F6,shot miles.png,7,shot reset.png,UP,F1,DOWN,F5,"
+        f"{EXIT_UNITS},shot converted.png,SHIFT,EXE,shot recalled.png",
+        "categories", "metres", "yards", "paged", "miles", "reset", "converted", "recalled",
+    )
+    (expected, lastx) = run(
+        "7,EXE,DP,9,1,4,4,DIV,shot expected.png,AC,7,EXE,shot lastx.png",
+        "expected", "lastx",
+    )
+    x_row = (106, 130)
+    expect_equal(rows(yards, *x_row), rows(paged, *x_row), "UNITS keeps X and its suffix while paging")
+    assert rows(metres, *x_row) != rows(yards, *x_row) != rows(miles, *x_row)
+    assert rows(miles, 203, 224) == rows(reset, 203, 224), "new input must leave the page open"
+    expect_equal(rows(converted, *x_row), rows(expected, *x_row), "new input starts a fresh conversion")
+    expect_equal(rows(recalled, *x_row), rows(lastx, *x_row), "UNITS stores numeric LASTX")
+    (after_source,) = run(f"5,{LENGTH},F1,7,F1,DOWN,F5,{EXIT_UNITS},shot after-source.png", "after-source")
+    expect_equal(rows(after_source, *x_row), rows(expected, *x_row), "new digit starts fresh after source selection")
+    (reopened,) = run(f"5,{LENGTH},F1,DOWN,F5,{EXIT_UNITS},{UNITS},shot reopened.png", "reopened")
+    expect_equal(rows(reopened, 203, 224), rows(categories, 203, 224), "UNITS reopens at categories")
+
+    # 1000 km to m and 1000 squared give exactly the same result. The
+    # lower stack entries make an extra lift or drop observable.
+    prefix = "7,EXE,8,EXE,9,EXE,1,0,0,0"
+    tail = "shot stack.png,4,shot lift.png,SHIFT,EXE,shot lastx.png"
+    expected = run(f"{prefix},SQUARE,{tail}", "stack", "lift", "lastx")
+    actual = run(f"{prefix},{LENGTH},DOWN,F1,UP,F1,{EXIT_UNITS},{tail}", "stack", "lift", "lastx")
+    expect_equal(actual, expected, "live UNITS conversion matches native unary stack and lift")
+
+    for key, description in (("PLUS", "arithmetic"), ("LPAR", "stack swap"), ("VARS", "RCL")):
+        # 1000 km converts to 1,000,000 m, which also equals 1000 squared.
+        (expected,) = run(f"{prefix},SQUARE,{key},shot expected.png", "expected")
+        (actual,) = run(f"{prefix},{LENGTH},DOWN,F1,UP,F1,{key},shot actual.png", "actual")
+        expect_equal(actual, expected, f"{description} leaves UNITS and executes on the same press")
+
+    (expected,) = run("4,5,0,0,EXE,1,7,6,0,DIV,shot expected.png", "expected")
+    (actual,) = run(f"4,5,0,0,{LENGTH},DOWN,F5,F6,{EXIT_UNITS},shot actual.png", "actual")
+    expect_equal(actual, expected, "4,500 international yards convert to miles")
+
+    (expected,) = run("SHIFT,0,SHIFT,LPAR,shot expected.png", "expected")
+    (actual,) = run(f"SHIFT,0,{LENGTH},F3,{EXIT_UNITS},shot actual.png", "actual")
+    expect_equal(actual, expected, "UNITS rejects complex X with Free42's type error")
+
+    prefix = "1,EXP,3,0,8"
+    (expected,) = run(f"{prefix},SQUARE,shot expected.png", "expected")
+    (actual,) = run(f"{prefix},{LENGTH},DOWN,F1,UP,F2,{EXIT_UNITS},shot actual.png", "actual")
+    expect_equal(actual, expected, "UNITS overflow leaves X intact and reports Free42's range error")
+
+
+def check_units_session(run, expect_equal, work, basename):
+    session = work / "units-session"
+    session.mkdir()
+    (expected, input_x) = run(
+        "5,EXE,DP,9,1,4,4,DIV,shot yards-reference.png,AC,5,EXE,shot input-x.png",
+        "yards-reference", "input-x",
+    )
+    (before, categories, untagged, resumed) = run(
+        f"5,{LENGTH},F1,DOWN,F5,{EXIT_UNITS},shot before.png,{UNITS},shot categories.png,"
+        f"F1,shot untagged.png,{EXIT_UNITS},EXIT,wait 400ms,shot resumed.png",
+        "before", "categories", "untagged", "resumed", directory=session,
+    )
+    expect_equal(before, expected, "UNITS leaves the numeric yard result on the stack")
+    expect_equal(resumed, before, "EXIT reloads the converted numeric X without a suffix")
+
+    (reopened, new_categories, new_length, relabelled, recalled) = run(
+        f"shot reopened.png,{UNITS},shot new-categories.png,F1,shot new-length.png,"
+        f"F1,{EXIT_UNITS},shot relabelled.png,SHIFT,EXE,shot recalled.png",
+        "reopened", "new-categories", "new-length", "relabelled", "recalled", directory=session,
+    )
+    expect_equal(reopened, before, "a fresh emulator process restores the converted stack")
+    expect_equal(new_categories, categories, "UNITS starts at categories after session reload")
+    expect_equal(new_length, untagged, "UNITS shows no source unit after session reload")
+    expect_equal(relabelled, before, "the first unit key after reload only selects a source")
+    expect_equal(rows(recalled, 106, 130), rows(input_x, 106, 130), "session reload preserves conversion LASTX")
+
+    saves = session / "storage" / "fls0"
+    primary = saves / f"{basename}.sav"
+    original = primary.read_bytes()
+    (changed, discarded, after_quit_lastx) = run(
+        f"2,{LENGTH},F1,DOWN,F5,{EXIT_UNITS},shot changed.png,SHIFT,EXIT,wait 400ms,"
+        "shot discarded.png,SHIFT,EXE,shot after-quit-lastx.png",
+        "changed", "discarded", "after-quit-lastx", directory=session,
+    )
+    if changed == before:
+        raise AssertionError("the unsaved conversion must change X before QUIT")
+    expect_equal(discarded, before, "QUIT discards the unsaved conversion and reloads X")
+    expect_equal(after_quit_lastx, recalled, "QUIT reloads the saved conversion LASTX")
+    if primary.read_bytes() != original or (saves / f"{basename}.bak").exists():
+        raise AssertionError("QUIT modified the conversion session files")
+
+
+def check_unit_categories(run, expect_equal):
+    (speed, speed_paged, length, relabelled, lastx) = run(
+        f"3,6,{SPEED},F3,F1,shot speed.png,DOWN,shot speed-paged.png,"
+        f"EXIT,F1,shot length.png,F3,{EXIT_UNITS},shot relabelled.png,SHIFT,EXE,shot lastx.png",
+        "speed", "speed-paged", "length", "relabelled", "lastx",
+    )
+    (expected, expected_length) = run(
+        f"3,6,EXE,3,DP,6,DIV,shot expected.png,{LENGTH},shot expected-length.png",
+        "expected", "expected-length",
+    )
+    (input_x,) = run("3,6,EXE,shot input-x.png", "input-x")
+    expect_equal(rows(speed_paged, 106, 130), rows(speed, 106, 130),
+                 "paging Speed keeps its selected unit")
+    expect_equal(length, expected_length, "switching Speed to Length preserves X and clears its unit")
+    expect_equal(relabelled, expected, "the first key in the new category only selects a source")
+    expect_equal(rows(lastx, 106, 130), rows(input_x, 106, 130), "36 km/h to 10 m/s saves 36 in LASTX")
+
+    fix9 = "SHIFT,5,F1,0,9,EXIT"
+    # FIX 9 compares these bounded values to within display rounding rather
+    # than requiring chained binary conversions to recover the same bits.
+    cases = (
+        ("1 US liquid gallon to litres", "1", VOLUME, "DOWN,F5,UP,F6", "3.785411784"),
+        ("1 Imperial gallon to litres", "1", VOLUME, "DOWN,F6,UP,F6", "4.54609"),
+        ("1 cubic metre to litres", "1", VOLUME, "F1,F6", "1000"),
+        ("1 pound to grams", "1", MASS, "DOWN,F2,UP,F4", "453.59237"),
+        ("1 ounce to grams", "1", MASS, "DOWN,F1,UP,F4", "28.349523125"),
+        ("length round trip", "7", LENGTH, "F1,DOWN,F5,UP,F1", "7"),
+        ("speed round trip", "7", SPEED, "F4,F2,F4", "7"),
+        ("volume round trip", "7", VOLUME, "F6,DOWN,F6,UP,F6", "7"),
+        ("mass round trip", "7", MASS, "F1,DOWN,F2,UP,F1", "7"),
+    )
+    for description, value, menu, units, result in cases:
+        reference_keys = ",".join("DP" if char == "." else char for char in result)
+        (reference,) = run(f"{fix9},{reference_keys},EXE,shot reference.png", "reference")
+        (actual,) = run(f"{fix9},{value},{menu},{units},{EXIT_UNITS},shot actual.png", "actual")
+        expect_equal(rows(actual, 106, 130), rows(reference, 106, 130), f"UNITS {description}")
+
+    (source, identity, recalled) = run(
+        f"3,SQUARE,7,{LENGTH},F3,shot source.png,F3,shot identity.png,"
+        f"{EXIT_UNITS},SHIFT,EXE,shot recalled.png", "source", "identity", "recalled",
+    )
+    (seven,) = run("7,EXE,shot seven.png", "seven")
+    expect_equal(identity, source, "UNITS identity conversion keeps X and its suffix")
+    expect_equal(rows(recalled, 106, 130), rows(seven, 106, 130), "UNITS identity conversion updates LASTX")
+
+
+def check_volume_paging(run, expect_equal):
+    (litre, down, up, gallon, back, roundtrip, before_blank, blank) = run(
+        f"1,{VOLUME},F6,shot litre.png,DOWN,shot down.png,"
+        "UP,shot up.png,DOWN,F5,shot gallon.png,UP,shot back.png,F6,shot roundtrip.png,"
+        f"{EXIT_UNITS},{TEMP},F1,shot before-blank.png,F6,shot blank.png",
+        "litre", "down", "up", "gallon", "back", "roundtrip", "before-blank", "blank",
+    )
+    if rows(litre, 203, 224) == rows(down, 203, 224):
+        raise AssertionError("Volume DOWN must open the gallon page")
+    expect_equal(blank, before_blank, "a blank TEMP softkey leaves the source intact")
+    expect_equal(rows(down, 106, 130), rows(litre, 106, 130), "Volume DOWN preserves litres in X")
+    expect_equal(up, litre, "Volume UP returns to the metric page with the source intact")
+    expect_equal(rows(back, 106, 130), rows(gallon, 106, 130), "Volume UP preserves US gallons in X")
+    expect_equal(roundtrip, litre, "Volume converts from litres to US gallons and back across pages")
+
+
+def check_full_catalogue(run, expect_equal):
+    (one, two, three, wrapped, returned) = run(
+        f"{UNITS},shot one.png,DOWN,shot two.png,DOWN,shot three.png,"
+        "DOWN,shot wrapped.png,UP,F6,DOWN,EXIT,shot returned.png",
+        "one", "two", "three", "wrapped", "returned",
+    )
+    assert len({rows(page, 203, 224) for page in (one, two, three)}) == 3
+    expect_equal(wrapped, one, "three UNITS category pages wrap to page one")
+    expect_equal(returned, three, "EXIT from LIGHT returns to category page three")
+
+    # Independent reference conversions for the new categories. After checking
+    # the result, select the original unit again to exercise the reverse path.
+    cases = (
+        ("AREA acre to square metres", "", "2", "F2", "DOWN,F4", "UP,F1", "8093.7128448"),
+        ("TIME week to seconds", "", "1", "F5", "DOWN,F2", "UP,F1", "604800"),
+        ("ACCEL standard gravity to m/s²", "", "1", "DOWN,F1", "F4", "F1", "9.80665"),
+        ("FORCE pound-force to newtons", "", "1", "DOWN,F2", "DOWN,F1", "UP,F1", "4.448221615"),
+        ("PRESS Torr to pascals", "", "760", "DOWN,F3", "DOWN,F3", "UP,F1", "101325"),
+        ("ENRGY BTU to joules", "", "1", "DOWN,F4", "UP,F3", "DOWN,F1", "1055.05585262"),
+        ("POWER metric horsepower to watts", "", "1", "DOWN,F5", "DOWN,F1", "UP,F1", "735.49875"),
+        ("TORQ pound-force foot to N·m", "", "1", "DOWN,F6", "F5", "F1", "1.355817948"),
+        ("ANGLE degrees to radians in GRAD mode", "SHIFT,XOT,F3,EXIT,", "180",
+         "UP,F2", "F2", "F1", "3.141592654"),
+        ("FREQ rpm to hertz", "", "60", "UP,F3", "DOWN,F2", "UP,F1", "1"),
+        ("DENS g/cm³ to kg/m³", "", "1", "UP,F4", "F2", "F1", "1000"),
+        ("DATA KiB to bits", "", "1", "UP,F5", "DOWN,F5", "UP,F1", "8192"),
+        ("DATA kB to bits", "", "1", "UP,F5", "F6", "F1", "8000"),
+    )
+    fix9 = "SHIFT,5,F1,0,9,EXIT"
+    for name, mode, value, category, source, target, result in cases:
+        value_keys = ",".join(value)
+        result_keys = ",".join("DP" if char == "." else char for char in result)
+        (before, reference) = run(
+            f"{mode}{fix9},{value_keys},EXE,shot before.png,AC,{result_keys},EXE,shot reference.png",
+            "before", "reference",
+        )
+        # The target is on the first list page in every case.
+        (reverse,) = run(
+            f"{mode}{fix9},{value_keys},{UNITS},{category},{source},{target},"
+            f"{source},{EXIT_UNITS},shot reverse.png", "reverse",
+        )
+        # The converted X row has a suffix until leaving UNITS.
+        (clean_forward,) = run(
+            f"{mode}{fix9},{value_keys},{UNITS},{category},{source},{target},{EXIT_UNITS},"
+            "shot clean-forward.png", "clean-forward",
+        )
+        expect_equal(rows(clean_forward, 106, 130), rows(reference, 106, 130), name)
+        expect_equal(rows(reverse, 106, 130), rows(before, 106, 130), f"{name} round trip")
+        if mode:
+            expect_equal(rows(clean_forward, 0, 20), rows(before, 0, 20),
+                         "ANGLE conversion preserves GRAD mode")
+
+
+def check_light(run, expect_equal):
+    light = f"{UNITS},UP,F6"
+    (groups, blank_group, illuminance, one_page, source_selected, blank_unit, returned, intensity,
+     fresh_intensity, flux, luminance) = run(
+        f"1,EXE,{light},shot groups.png,F5,F6,shot blank-group.png,"
+        "F1,shot illuminance.png,DOWN,shot one-page.png,F5,shot source-selected.png,F6,shot blank-unit.png,"
+        "EXIT,shot returned.png,F2,shot intensity.png,EXIT,F3,shot flux.png,"
+        "EXIT,F4,shot luminance.png,EXIT,EXIT,EXIT,EXIT,"
+        f"{light},F2,shot fresh-intensity.png",
+        "groups", "blank-group", "illuminance", "one-page", "source-selected", "blank-unit",
+        "returned", "intensity", "fresh-intensity", "flux", "luminance",
+    )
+    expect_equal(blank_group, groups, "LIGHT group selector ignores blank softkeys")
+    expect_equal(one_page, illuminance, "ILLUM fits on one page")
+    expect_equal(blank_unit, source_selected, "ILLUM ignores a blank target softkey")
+    expect_equal(rows(source_selected, 203, 224), rows(illuminance, 203, 224),
+                 "source selection keeps only illuminance targets visible")
+    expect_equal(returned, groups, "EXIT clears the LIGHT source and returns to the group selector")
+    expect_equal(intensity, fresh_intensity, "entering INTENS starts without an illuminance source")
+    assert len({rows(menu, 203, 224) for menu in (illuminance, intensity, flux, luminance)}) == 4
+
+    fix9 = "SHIFT,5,F1,0,9,EXIT"
+    # Definitions checked against BIPM photometry and NIST SP 811 B.9.
+    # Include every noncanonical unit in the four compatibility groups.
+    cases = (
+        ("mlx to lx", "F1", "F2", "F1", "0.001"),
+        ("klx to lx", "F1", "F3", "F1", "1000"),
+        ("fc to lx", "F1", "F5", "F1", "10.763910417"),
+        ("ph to lx", "F1", "F4", "F1", "10000"),
+        ("mcd to cd", "F2", "F2", "F1", "0.001"),
+        ("kcd to cd", "F2", "F3", "F1", "1000"),
+        ("mlm to lm", "F3", "F2", "F1", "0.001"),
+        ("klm to lm", "F3", "F3", "F1", "1000"),
+        ("nt to cd/m²", "F4", "F2", "F1", "1"),
+        ("sb to cd/m²", "F4", "F3", "F1", "10000"),
+        ("L to cd/m²", "F4", "F4", "F1", "3183.098861838"),
+        ("fL to cd/m²", "F4", "F6", "F1", "3.426259100"),
+        ("asb to cd/m²", "F4", "F5", "F1", "0.318309886"),
+    )
+    for name, group, source, target, result in cases:
+        digits = ",".join("DP" if char == "." else char for char in result)
+        (original, reference) = run(
+            f"{fix9},1,EXE,shot original.png,AC,{digits},EXE,shot reference.png",
+            "original", "reference",
+        )
+        (forward, reverse) = run(
+            f"{fix9},1,{light},{group},{source},{target},EXIT,{EXIT_UNITS},shot forward.png,"
+            f"{light},{group},{target},{source},EXIT,{EXIT_UNITS},shot reverse.png",
+            "forward", "reverse",
+        )
+        expect_equal(rows(forward, 106, 130), rows(reference, 106, 130), f"LIGHT {name}")
+        expect_equal(rows(reverse, 106, 130), rows(original, 106, 130), f"LIGHT {name} round trip")
+
+
+def check_temperature(run, expect_equal):
+    def numeric_keys(value):
+        return ",".join(["DP" if char == "." else char for char in value.lstrip("-")]
+                        + (["NEG"] if value.startswith("-") else []))
+
+    fix9 = "SHIFT,5,F1,0,9,EXIT"
+    scales = (
+        ("Celsius", "F2", "-273.15", "-273.150000001"),
+        ("Fahrenheit", "F3", "-459.67", "-459.670000001"),
+        ("Kelvin", "F1", "0", "-0.000000001"),
+        ("Rankine", "F4", "0", "-0.000000001"),
+    )
+    for name, source, zero, below in scales:
+        (reopened, rejected, retry) = run(
+            f"{fix9},{numeric_keys(below)},EXE,{TEMP},shot reopened.png,"
+            f"{source},shot rejected.png,{source},shot retry.png",
+            "reopened", "rejected", "retry",
+        )
+        assert rows(rejected, 82, 106) != rows(reopened, 82, 106), f"{name} must show an error"
+        expect_equal(rows(rejected, 106, 130), rows(reopened, 106, 130),
+                     f"{name} rejects below absolute zero without labeling X")
+        expect_equal(retry, rejected, f"{name} rejects a repeated invalid source selection")
+
+        for target in ("F1", "F2"):
+            result = "0" if target == "F1" else "-273.15"
+            (reference,) = run(f"{fix9},{numeric_keys(result)},EXE,shot reference.png", "reference")
+            (actual,) = run(
+                f"{fix9},{numeric_keys(zero)},{TEMP},{source},{target},{EXIT_UNITS},shot actual.png",
+                "actual",
+            )
+            expect_equal(rows(actual, 106, 130), rows(reference, 106, 130),
+                         f"{name} absolute zero converts correctly via {target}")
+
+    for value, keys, result in (("100", "F2,F3", "212"), ("32", "F3,F1", "273.15"),
+                                ("300", "F1,F4", "540"), ("540", "F4,F1", "300")):
+        (reference,) = run(f"{fix9},{numeric_keys(result)},EXE,shot reference.png", "reference")
+        (actual,) = run(
+            f"{fix9},{numeric_keys(value)},{TEMP},{keys},{EXIT_UNITS},shot actual.png", "actual",
+        )
+        expect_equal(rows(actual, 106, 130), rows(reference, 106, 130),
+                     f"TEMP {value} converts to {result} via {keys}")
+
+
+def run_smoke_test(emulator, addin, work, basename):
     check_menu_exit_frames(emulator, addin, work)
 
     def run(keys, *shots, directory=work):
@@ -63,6 +381,26 @@ def run_smoke_test(emulator, addin, work):
             raise AssertionError(description)
         print(f"PASS {description}", flush=True)
 
+    check_units(run, expect_equal)
+    check_units_session(run, expect_equal, work, basename)
+    check_unit_categories(run, expect_equal)
+    check_volume_paging(run, expect_equal)
+    check_temperature(run, expect_equal)
+    check_full_catalogue(run, expect_equal)
+    check_light(run, expect_equal)
+
+    entry = "1,2,DP,5,DEL,7,NEG,EXP,2"
+    for page in ("MENU", "MENU,DOWN", "MENU,UP"):
+        (live_reference,) = run(f"2,EXE,{entry},{page},shot live-reference.png", "live-reference")
+        (accepted_reference,) = run(
+            f"2,EXE,{entry},EXE,{page},shot accepted-reference.png", "accepted-reference",
+        )
+        (live, accepted) = run(
+            f"2,EXE,{page},{entry},shot live.png,EXE,shot accepted.png", "live", "accepted",
+        )
+        expect_equal(live, live_reference, f"number entry works with {page} open")
+        expect_equal(accepted, accepted_reference, f"EXE accepts the entry with {page} open")
+
     # The keyboard used to parse 23 as the next double above 23,
     # causing Free42's integer check in N! to reject it.
     prob = "MENU,F2"
@@ -74,6 +412,10 @@ def run_smoke_test(emulator, addin, work):
         f"{prob},2,3,F3,shot factorial.png", "factorial",
     )
     expect_equal(factorial_actual, factorial_reference, "N! accepts typed 23 exactly")
+    (launcher_factorial,) = run(
+        "MENU,2,3,F2,F3,shot launcher-factorial.png", "launcher-factorial",
+    )
+    expect_equal(launcher_factorial, factorial_reference, "PROB uses the value entered on the launcher")
 
     factorial = "MENU,F2,F3"
     (four_factorial,) = run(f"4,{factorial},shot four-factorial.png", "four-factorial")
@@ -258,20 +600,23 @@ def run_smoke_test(emulator, addin, work):
         "fresh", "discarded", directory=session_work,
     )
     expect_equal(discarded, fresh, "QUIT with no save reopens a fresh session")
-    if list(saves.glob("CG42.*")):
+    if list(saves.glob(f"{basename}.*")):
         raise AssertionError("QUIT with no save created a session file")
 
-    saved, reopened, modified, suspended = run(
+    saved, reopened, modified, off_notice = run(
         "7,EXE,shot saved.png,EXIT,wait 400ms,shot reopened.png,"
-        "8,EXE,shot modified.png,SHIFT,AC,wait 400ms,shot suspended.png",
-        "saved", "reopened", "modified", "suspended", directory=session_work,
+        "8,EXE,shot modified.png,SHIFT,AC,wait 400ms,shot off-notice.png",
+        "saved", "reopened", "modified", "off-notice", directory=session_work,
     )
     expect_equal(reopened, saved, "EXIT saves and reloads on menu return")
-    expect_equal(suspended, modified, "OFF preserves the live unsaved session")
+    expect_equal(rows(off_notice, 106, 130), rows(modified, 106, 130),
+                 "Disabled OFF preserves live X")
+    if off_notice == modified:
+        raise AssertionError("Disabled OFF should display a notice")
     if modified == saved:
         raise AssertionError("Unsaved stack must differ from the saved stack")
-    primary = saves / "CG42.sav"
-    backup = saves / "CG42.bak"
+    primary = saves / f"{basename}.sav"
+    backup = saves / f"{basename}.bak"
     original = primary.read_bytes()
     (after_quit,) = run(
         "8,EXE,SHIFT,EXIT,wait 400ms,shot after-quit.png",
@@ -303,9 +648,11 @@ def main():
         default=ROOT.parent / "emuCasioCalc/build/emucasiocalc",
     )
     parser.add_argument("--addin", type=Path, default=ROOT / "CG42.g3a")
+    parser.add_argument("--session-basename", default="CG42")
     options = parser.parse_args()
     with TemporaryDirectory(prefix="cg42-smoke-") as work:
-        run_smoke_test(options.emulator.resolve(), options.addin.resolve(), Path(work))
+        run_smoke_test(options.emulator.resolve(), options.addin.resolve(), Path(work),
+                       options.session_basename)
 
 
 if __name__ == "__main__":

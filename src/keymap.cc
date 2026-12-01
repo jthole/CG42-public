@@ -58,16 +58,26 @@ bool toggle_label_alpha(int physical_key)
     return true;
 }
 
-bool is_basic_calculation_key(int physical_key)
+bool is_number_entry_key(int physical_key)
 {
     switch (physical_key) {
     case CG_0: case CG_1: case CG_2: case CG_3: case CG_4:
     case CG_5: case CG_6: case CG_7: case CG_8: case CG_9:
-    case CG_DOT: case KEY_EXP: case KEY_NEG: case KEY_DEL: case KEY_EXE:
-    case CG_ADD: case CG_SUB: case CG_MUL: case CG_DIV: case KEY_ACON:
+    case CG_DOT: case KEY_EXP:
         return true;
     default:
         return false;
+    }
+}
+
+bool is_basic_calculation_key(int physical_key)
+{
+    switch (physical_key) {
+    case KEY_NEG: case KEY_DEL: case KEY_EXE:
+    case CG_ADD: case CG_SUB: case CG_MUL: case CG_DIV: case KEY_ACON:
+        return true;
+    default:
+        return is_number_entry_key(physical_key);
     }
 }
 

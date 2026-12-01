@@ -16,6 +16,11 @@ IMPORT.BAK
 EXPORT.BAK
 EXPORT.TMP
 
+# Work and backup directories
+/work/
+/backup
+/screenshots
+
 # Deliberate sample states and programs
 !/samples/**/*.[sS][aA][vV]
 !/samples/**/*.[fF]42
@@ -26,3 +31,4 @@ gh-token
 gh_token
 /LOCAL_HANDOFF.md
 /RELEASE_CHECKLIST.md
+/Unit-conversions.md

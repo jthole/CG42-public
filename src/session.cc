@@ -12,9 +12,12 @@ bool cg42_core_save(FILE *stream);
 
 namespace {
 
-constexpr char primary[] = "/CG42.sav";
-constexpr char backup[] = "/CG42.bak";
-constexpr char staging[] = "/CG42.tmp";
+#ifndef CG42_SESSION_BASENAME
+#define CG42_SESSION_BASENAME "CG42"
+#endif
+constexpr char primary[] = "/" CG42_SESSION_BASENAME ".sav";
+constexpr char backup[] = "/" CG42_SESSION_BASENAME ".bak";
+constexpr char staging[] = "/" CG42_SESSION_BASENAME ".tmp";
 bool remove_if_present(const char *path)
 {
     return remove(path) == 0 || errno == ENOENT;

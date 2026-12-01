@@ -88,13 +88,14 @@ menu is visible. They leave the menu open.
 
 The **MENU** launcher offers these softkeys. Use **UP/DOWN** to switch
 pages and **EXIT** to dismiss the launcher. You can also open it from the
-program listing.
+program listing. From the stack, you can type, edit, and accept a number
+while any launcher page remains open.
 
 | Page | F1 | F2 | F3 | F4 | F5 | F6 |
 |---|---|---|---|---|---|---|
 | 1 | STAT | PROB | FLAGS | BASE | CONV | MODES |
 | 2 | [TIME](#time-menu) | PGM.FCN | CUSTOM | SOLVE | INTEG | ASSIGN |
-| 3 | [CPLX](#complex-numbers) | | | | | |
+| 3 | [CPLX](#complex-numbers) | [UNITS](#units) | | | | |
 
 
 After you run an ordinary softkey command, its menu stays open so you can
@@ -254,6 +255,97 @@ Run **DATE** or **TIME** through **XEQ** to read the calculator's clock.
 Each command displays the reading and pushes its numeric value to X. In
 emuCasioCalc, these commands use the emulator's clock.
 
+### UNITS
+
+From the decimal stack, type a number and press **MENU → UP → F2
+(UNITS)**. Use **UP/DOWN** to switch category pages.
+
+| Page | F1 | F2 | F3 | F4 | F5 | F6 |
+|---|---|---|---|---|---|---|
+| 1 | LENG | AREA | VOL | MASS | TIME | SPEED |
+| 2 | ACCEL | FORCE | PRESS | ENRGY | POWER | TORQ |
+| 3 | TEMP | ANGLE | FREQ | DENS | DATA | LIGHT |
+
+Open a category. F1 on the first unit page is the SI reference unit, or
+bit in DATA. SI multiples and submultiples come next where available,
+then other metric or conventional units, then customary units. DATA
+lists decimal units before binary units.
+
+The first unit key you press labels X. Each following unit key
+converts X immediately and becomes the source for the next conversion.
+Use **UP/DOWN** to page through units. The X-unit label stays visible
+across pages. From a single-quantity category, **EXIT** goes back to
+the same category page and clears the unit label. **EXIT** from the
+category list returns to the MENU launcher.
+
+- **Length.** With 5 in X, open **LENG** and press **F1 (m) → DOWN →
+  F5 (yd)**. In FIX 4, X shows approximately 5.4681 yd.
+- **Volume.** With 1 in X, open **VOL** and press **DOWN → F5 (galUS) →
+  UP → F6 (L)** for 3.785411784 L. Page 2 **F6 (galUK)** selects the
+  Imperial gallon, which is 4.54609 L. The US and Imperial quarts,
+  pints and fluid ounces use the corresponding US and UK labels.
+- **Temperature.** With 32 in X, open **TEMP** on category page 3 and
+  press **F3 (degF) → F1 (K)** for 273.15 K. The lowest accepted values
+  are −273.15 °C, −459.67 °F, 0 K and 0 °R. A lower value displays
+  **Invalid Data** and leaves X as entered.
+- **Angle.** With 180 in X, open **ANGLE** on category page 3 and press
+  **F2 (deg) → F1 (rad)** for π rad. The active DEG, RAD or GRAD mode
+  stays in effect for trigonometric functions.
+- **Data.** With 1 in X, open **DATA** on category page 3 and press
+  **DOWN → F5 (KiB) → UP → F5 (B)** for 1024 bytes. Page 1 **F6 (kB)**
+  selects the decimal kilobyte of 1000 bytes.
+
+The following labels are in softkey order. The **→** symbol separates unit pages. On the display, `u` means micro,
+`Ang` means ångström, and the power marker indicates squared or cubed units.
+
+| Category | Unit pages in F1–F6 order |
+|---|---|
+| LENG | m, nm, um, mm, cm, dm → km, Ang, in, ft, yd, mi → nmi, mil |
+| AREA | m², mm², cm², km², ha, in² → ft², yd², mi², acre |
+| VOL | m³, mm³, cm³, uL, mL, L → hL, in³, ft³, yd³, galUS, galUK → qtUS, qtUK, ptUS, ptUK, ozUS, ozUK |
+| MASS | kg, ug, mg, g, t, ct → oz, lb, st, tonUS, tonUK, ozt → gr |
+| TIME | s, ns, us, ms, min, h → d, wk |
+| SPEED | m/s, cm/s, km/h, ft/s, ft/min, mph → kn |
+| ACCEL | m/s², cm/s², Gal, g0, ft/s² |
+| FORCE | N, mN, kN, MN, dyn, kgf → lbf, ozf, pdl |
+| PRESS | Pa, hPa, kPa, MPa, GPa, mbar → bar, atm, Torr, mmHg, inHg, psi → ksi |
+| ENRGY | J, mJ, kJ, MJ, GJ, Wh → kWh, MWh, cal, kcal, eV, keV → MeV, erg, BTU, ft-lbf |
+| POWER | W, uW, mW, kW, MW, GW → PS, hp, BTU/h, ft-lbf/s |
+| TORQ | N-m, mN-m, kN-m, kgf-m, lbf-ft, lbf-in → ozf-in |
+| TEMP | K, degC, degF, degR |
+| ANGLE | rad, deg, arcmin, arcsec, grad, rev |
+| FREQ | Hz, mHz, kHz, MHz, GHz, THz → rps, rpm |
+| DENS | kg/m³, g/cm³, g/L, kg/L, g/mL, lb/ft³ → lb/in³, lb/galUS, lb/galUK |
+| DATA | bit, kbit, Mbit, Gbit, B, kB → MB, GB, TB, PB, KiB, MiB → GiB, TiB, PiB |
+| LIGHT | Choose ILLUM, INTENS, FLUX or LUMIN |
+
+In **LIGHT**, choose a quantity with **F1–F4**, then select the source
+and target from that group's unit list. **EXIT** returns to the four
+groups and clears the source unit. A second **EXIT** returns to category
+page 3.
+
+| Softkey | Quantity | Units in F1–F6 order |
+|---|---|---|
+| F1 ILLUM | Illuminance | lx, mlx, klx, ph, fc |
+| F2 INTENS | Luminous intensity | cd, mcd, kcd |
+| F3 FLUX | Luminous flux | lm, mlm, klm |
+| F4 LUMIN | Luminance | cd/m², nt, sb, L, asb, fL |
+
+For example, with 1 in X, select **LIGHT → F1 (ILLUM) → F5 (fc) →
+F1 (lx)** for about 10.7639104 lx. `L` in the LUMIN group means
+lambert. [BIPM Principles Governing Photometry](https://www.bipm.org/documents/20126/27085544/bipm%20publication-ID-3320.pdf/#page=8) · [NIST light conversion factors](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9#Light)
+
+The conventional mmHg and inHg factors use seven significant digits
+from NIST. BTU is the International Table unit, cal
+is thermochemical, hp is mechanical horsepower, and PS is metric
+horsepower. [NIST conversion factors](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) · [SI definitions](https://www.bipm.org/en/publications/si-brochure) · [IEC binary prefixes](https://pml.nist.gov/cuu/Units/binary.html) · [UK capacity definitions](https://www.legislation.gov.uk/ukpga/1985/72/schedule/1)
+
+Successive conversions can accumulate rounding error. Typing a new number
+clears the unit label. A successful conversion saves the previous X in
+LAST X, including when you select the current unit again. Arithmetic,
+RCL and stack operations leave UNITS and run on the same keypress.
+UNITS is interactive. Stack values and saved variables are ordinary numbers.
+
 ### TIME menu
 
 From the stack, press **MENU → DOWN → F1 (TIME)**. Press **UP** or
@@ -386,6 +478,9 @@ The session files live in the root of calculator storage:
 | `CG42.bak` | The previous good save, used automatically if the main save cannot be loaded. |
 | `CG42.tmp` | A staging file used during a save. The loader skips it. |
 
+The side-by-side **CG42 NS** test build uses `CG42NS.sav`,
+`CG42NS.bak`, and `CG42NS.tmp` in the same location.
+
 Every time you open CG42 from the Casio menu, CG42 tries `CG42.sav`
 first and then `CG42.bak`, even if Casio kept the add-in loaded.
 **Restored previous session** means the backup was used. With no save
@@ -398,15 +493,14 @@ without saving. Closing the emulator directly
 can lose changes since the last successful save. The emulator stores
 these files under `storage/fls0/` in its working directory.
 
-### Suspend and wake
+### Power off
 
-Tap **SHIFT**, then **AC/ON (OFF)**. CG42 suspends when you release the
-key. Press **AC/ON** to wake into the same session. The wake press
-preserves X. A later plain **AC/ON** still clears X. If a program was
-running or paused, it stays stopped after waking.
-
-Suspend keeps your session in memory. Use **EXIT** from the stack to
-save it to calculator storage.
+The **SHIFT → AC/ON (OFF)** shortcut displays the OFF unavailable notice.
+A program that reaches **OFF** stops, leaving CG42 open.
+From the ordinary stack, press **EXIT** to save and leave, or
+**SHIFT → EXIT (QUIT)** to leave without saving. Power off from the
+Casio menu. After waking, select CG42 to load the saved session.
+Plain **AC/ON** inside CG42 clears X.
 
 ## 10. Transfer programs with Free42
 

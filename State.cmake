@@ -67,5 +67,7 @@ adapt_state_core([=[    sscanf(buf, "%le", res);
 #endif
     if (p_isinf(*res) != 0)]=])
 
+include("${CMAKE_CURRENT_LIST_DIR}/UnaryResult.cmake")
+
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/core_main.cc"
-    CONTENT "// Modified by CG42 on 2026-11-28 to integrate staged state storage and checked RAW import.\n// Modified by CG42 on 2026-11-29 for exact integer program literals.\n${state_source}" @ONLY)
+    CONTENT "// Modified by CG42 on 2026-11-28 to integrate staged state storage and checked RAW import.\n// Modified by CG42 on 2026-11-29 for exact integer program literals.\n// Modified by CG42 on 2026-03-22 to share unary result completion with the shell.\n${state_source}" @ONLY)
