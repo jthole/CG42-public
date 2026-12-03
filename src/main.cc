@@ -38,6 +38,8 @@ int cg42_native_menu_pages(int &page);
 const unsigned char *cg42_softkey_glyph(unsigned char c, int &width);
 int cg42_program_listing(char *text, int *lengths, int width, int rows);
 
+#include "timer_menu.h"
+
 namespace {
 
 constexpr int glyph_scale = 3;
@@ -60,6 +62,15 @@ unsigned char native_bitmap[native_height][native_stride];
 
 int timeout_timer = -1;
 volatile int timeout_expired = 0;
+volatile int off_notice_expired = 0;
+volatile int redraw_wakeup = 0;
+
+int wake_for_timer(volatile int *expired)
+{
+    *expired = 1;
+    redraw_wakeup = 1;
+    return TIMER_STOP;
+}
 
 bool clear_timeout()
 {
@@ -232,11 +243,8 @@ bool native_pixel(int x, int y)
     return (native_bitmap[y][x / 8] & (1u << (x % 8))) != 0;
 }
 
-bool native_softkeys_visible()
+bool native_bitmap_has_softkeys()
 {
-    if (!core_menu())
-        return false;
-
     // Free42 draws a solid top border at pixel row 9 for each softkey,
     // with a one-pixel gutter. A message can temporarily replace the menu.
     for (int x = 0; x < native_width; ++x) {
@@ -244,6 +252,21 @@ bool native_softkeys_visible()
             return false;
     }
     return true;
+}
+
+void close_free42_menus()
+{
+    const int error = set_menu_return_err(MENULEVEL_APP, MENU_NONE, true);
+    if (error != ERR_NONE)
+        display_error(error);
+}
+
+void restore_stack_display()
+{
+    if (core_menu() || native_bitmap_has_softkeys()) {
+        close_free42_menus();
+        redisplay();
+    }
 }
 
 void draw_native_rows(int first, int end, int top)
@@ -372,7 +395,7 @@ bool draw_unit_x(const char *unit)
 }
 
 void update_display(bool shifted, ShellMenu shell_menu, const UnitsMenu &units,
-                    bool alpha_digits, const char *notice)
+                    bool alpha_digits, const char *notice, bool off_notice)
 {
     static bool listing_was_visible = false;
     static bool units_notice_visible = false;
@@ -401,7 +424,7 @@ void update_display(bool shifted, ShellMenu shell_menu, const UnitsMenu &units,
         drect(0, native_top, DWIDTH - 1, native_top + 2 * row_height - 1, C_WHITE);
     drect(0, softkey_top, DWIDTH - 1, DHEIGHT - 1, C_WHITE);
 
-    const bool native_menu = native_softkeys_visible();
+    const bool native_menu = core_menu() && native_bitmap_has_softkeys();
     if (native_menu && !flags.f.prgm_mode && !alpha_active()) {
         // Free42 uses its second row for softkeys and displays X on the first.
         // CG42 has a separate softkey area, so restore Y above the native row.
@@ -465,6 +488,10 @@ void update_display(bool shifted, ShellMenu shell_menu, const UnitsMenu &units,
         dtext(62, units_notice_top, C_BLACK, unit_below);
         units_notice_visible = true;
     }
+    if (off_notice) {
+        drect(0, 0, DWIDTH - 1, 16, C_WHITE);
+        dtext(8, 2, C_BLACK, "OFF unavailable. Use the Casio menu.");
+    }
     dupdate();
 }
 
@@ -476,8 +503,6 @@ const char *load_notice(SessionLoad result)
         return "Saved session unavailable";
     return nullptr;
 }
-
-enum class ExitAction { none, save, discard };
 
 const char *save_failure_notice(SessionSave result)
 {
@@ -499,16 +524,19 @@ int main()
     __printf_enable_fp();
     dclear(C_WHITE);
     const SessionLoad session = load_session();
+    restore_stack_display();
     bool shifted = false;
     ShellMenu shell_menu = ShellMenu::none;
     UnitsMenu units;
     bool alpha_digits = false;
     int alpha_command = CMD_NONE;
+    int off_notice_timer = -1;
     const auto redraw = [&](const char *notice = nullptr) {
         const int command = mode_command_entry ? incomplete_command : CMD_NONE;
         if (!direct_alpha_active() || alpha_command != command)
             alpha_digits = false;
-        update_display(shifted, shell_menu, units, alpha_digits, notice);
+        update_display(shifted, shell_menu, units, alpha_digits, notice,
+                       off_notice_timer >= 0 && !off_notice_expired);
     };
     redraw(load_notice(session));
 
@@ -516,7 +544,7 @@ int main()
     key_event_t deferred_press{};
     bool enqueued = false;
     bool keep_running = false;
-    ExitAction exit_on_release = ExitAction::none;
+    bool save_and_exit_on_release = false;
     ShellMenu suspended_menu = ShellMenu::none;
     int previous_native_menu = MENU_NONE;
     const auto finish_menu_xeq = [&] {
@@ -547,17 +575,29 @@ int main()
         launcher_child = LauncherChild::none;
     };
 
+    char alpha_before_entry[sizeof reg_alpha]{};
+    int alpha_length_before_entry = 0;
     for (;;) {
+        if (!mode_alpha_entry) {
+            memcpy(alpha_before_entry, reg_alpha, sizeof reg_alpha);
+            alpha_length_before_entry = reg_alpha_length;
+        }
+        redraw_wakeup = 0;
+        if (off_notice_expired) {
+            off_notice_expired = 0;
+            off_notice_timer = -1;
+            redraw();
+        }
         key_event_t event = deferred_press;
         if (event.type == KEYEV_DOWN)
             deferred_press = {};
-        else
-            event = keep_running ? pollevent() : waitevent(&timeout_expired);
+        else if (!timeout_expired && !off_notice_expired)
+            event = keep_running ? pollevent() : waitevent(&redraw_wakeup);
 
         // Free42 only tracks one press. Commit the active key before
         // dispatching the next press, and ignore its later physical release.
         if (event.type == KEYEV_DOWN && active_key != 0) {
-            if (exit_on_release != ExitAction::none)
+            if (save_and_exit_on_release)
                 continue;
             deferred_press = event;
             event.type = KEYEV_UP;
@@ -580,24 +620,28 @@ int main()
             }
         } else if (event.type == KEYEV_UP && event.key == active_key) {
             active_key = 0;
-            if (exit_on_release != ExitAction::none) {
-                const ExitAction action = exit_on_release;
-                exit_on_release = ExitAction::none;
+            if (save_and_exit_on_release) {
+                save_and_exit_on_release = false;
                 shifted = false;
-                if (action == ExitAction::save) {
-                    const SessionSave result = save_session();
-                    if (result != SessionSave::saved) {
-                        redraw(save_failure_notice(result));
-                        continue;
-                    }
+                const SessionSave result = save_session();
+                if (result != SessionSave::saved) {
+                    redraw(save_failure_notice(result));
+                    continue;
                 }
 
                 // Keep gint's menu handoff. If Casio resumes this add-in,
                 // run the same loader used by a fresh launch.
                 sleep_ms(32);
                 clearevents();
-                gint_osmenu();
+                // Casio can display the submitted frame before CG42 redraws.
+                dclear(C_WHITE);
+                dupdate();
+                timer_menu_trace trace{};
+                cg42_timer_menu(&trace);
+                shell_menu = ShellMenu::none;
+                units = UnitsMenu{};
                 const SessionLoad restored = load_session(true);
+                restore_stack_display();
                 clearevents();
                 deferred_press = {};
                 keep_running = false;
@@ -610,12 +654,61 @@ int main()
                 redraw(load_notice(restored));
                 continue;
             }
-            if (event.key != cg50_shift && !enqueued)
+            const bool released_shift = event.key == cg50_shift;
+            const ShellMenu menu_before_release = shell_menu;
+            if (!released_shift && !enqueued)
                 keep_running = core_keyup();
             finish_menu_xeq();
             finish_launcher_child(event.key == cg50_exit && !enqueued);
-            redraw();
+            // SHIFT already drew its annunciator on key-down.
+            if (!released_shift || shell_menu != menu_before_release)
+                redraw();
         } else if (event.type == KEYEV_DOWN) {
+            if (shifted && event.key == cg50_exit) {
+                shifted = false;
+                active_key = event.key;
+                enqueued = true;
+                // Wait for programs and editors to reach a normal stopping point.
+                if (keep_running || program_running() || mode_pause || mode_getkey
+                        || input_length != 0 || flags.f.prgm_mode || matedit_mode >= 2) {
+                    redraw();
+                    continue;
+                }
+                cancel_timeout_for_key();
+                const bool refresh_display = core_menu() || native_bitmap_has_softkeys()
+                    || mode_command_entry || mode_alpha_entry;
+                if (mode_number_entry) {
+                    // Free42 cancels number entry when the last character is deleted.
+                    cmdline_length = 1;
+                    bool queued;
+                    int repeat;
+                    core_keydown(KEY_BSP, &queued, &repeat);
+                    core_keyup();
+                }
+                if (mode_command_entry) {
+                    pending_command = CMD_CANCELLED;
+                    finish_command_entry(false);
+                    pending_command = CMD_NONE;
+                }
+                if (mode_alpha_entry) {
+                    memcpy(reg_alpha, alpha_before_entry, sizeof reg_alpha);
+                    reg_alpha_length = alpha_length_before_entry;
+                    mode_alpha_entry = false;
+                }
+                mode_clall = false;
+                reset_fraction_ui();
+                // Save a consistent main-screen state for both menu systems.
+                close_free42_menus();
+                shell_menu = ShellMenu::none;
+                units = UnitsMenu{};
+                suspended_menu = ShellMenu::none;
+                launcher_child = LauncherChild::none;
+                // Free42 also stores its display bitmap in the session.
+                if (refresh_display)
+                    redisplay();
+                save_and_exit_on_release = true;
+                continue;
+            }
             if (event.key == cg50_shift) {
                 active_key = cg50_shift;
                 shifted = !shifted;
@@ -633,7 +726,14 @@ int main()
             }
             if (event.key == KEY_ACON && shifted) {
                 shifted = false;
-                redraw("OFF unavailable. Use the Casio menu.");
+                if (off_notice_timer >= 0 && !off_notice_expired)
+                    timer_stop(off_notice_timer);
+                off_notice_expired = 0;
+                off_notice_timer = timer_configure(TIMER_ANY, 1000000,
+                    GINT_CALL(wake_for_timer, &off_notice_expired));
+                if (off_notice_timer >= 0)
+                    timer_start(off_notice_timer);
+                redraw();
                 continue;
             }
             if (shell_menu == ShellMenu::units) {
@@ -795,12 +895,10 @@ int main()
             }
 
             const bool exiting = event.key == cg50_exit;
-            if (exiting && stack_exit_available()) {
-                cancel_timeout_for_key();
-                active_key = cg50_exit;
-                exit_on_release = shifted ? ExitAction::discard : ExitAction::save;
+            if (exiting && stack_exit_available() && !keep_running
+                    && !mode_clall && !mode_alpha_entry && matedit_mode < 2
+                    && !fraction_entry_active())
                 continue;
-            }
 
             const bool alpha = direct_alpha_active();
             const char *literal = alpha ? free42_alpha_for(event.key, alpha_digits) : nullptr;
@@ -898,7 +996,7 @@ void shell_request_timeout3(int delay)
     clear_timeout();
     // The interrupt only sets a flag. The event loop calls Free42.
     timeout_timer = timer_configure(TIMER_ANY, static_cast<uint64_t>(delay) * 1000,
-                                    GINT_CALL(timer_timeout, &timeout_expired));
+                                    GINT_CALL(wake_for_timer, &timeout_expired));
     if (timeout_timer >= 0)
         timer_start(timeout_timer);
     else

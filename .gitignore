@@ -32,3 +32,6 @@ gh_token
 /LOCAL_HANDOFF.md
 /RELEASE_CHECKLIST.md
 /Unit-conversions.md
+
+# Exclude all markdown files in the root
+/*.md

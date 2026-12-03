@@ -15,11 +15,13 @@ struct Unit {
     double scale;
     double absolute_zero;
     const char *precision;
+    bool reciprocal;
 
     constexpr Unit(const char *id, const char *label, double scale,
-                   double absolute_zero = 0, const char *precision = nullptr)
+                   double absolute_zero = 0, const char *precision = nullptr,
+                   bool reciprocal = false)
         : id(id), label(label), scale(scale), absolute_zero(absolute_zero),
-          precision(precision) {}
+          precision(precision), reciprocal(reciprocal) {}
 };
 
 struct UnitGroup {
@@ -28,6 +30,7 @@ struct UnitGroup {
     const Unit *units;
     int count;
     bool temperature;
+    bool fuel;
 };
 
 struct Category {
@@ -41,7 +44,7 @@ template<int count>
 constexpr UnitGroup group(const char *label, const char *canonical,
                           const Unit (&units)[count], bool temperature = false)
 {
-    return {label, canonical, units, count, temperature};
+    return {label, canonical, units, count, temperature, false};
 }
 
 template<int count>
@@ -167,31 +170,20 @@ constexpr Unit density_units[] = {
     {"lb_galUK", "lb/galUK", pound / uk_gallon},
 };
 // IEC binary prefixes: https://pml.nist.gov/cuu/Units/binary.html
-constexpr Unit data_units[] = {
+constexpr Unit storage_units[] = {
     {"bit", "bit", 1}, {"kbit", "kbit", 1e3}, {"Mbit", "Mbit", 1e6}, {"Gbit", "Gbit", 1e9},
     {"B", "B", 8}, {"kB", "kB", 8e3}, {"MB", "MB", 8e6}, {"GB", "GB", 8e9}, {"TB", "TB", 8e12},
     {"PB", "PB", 8e15}, {"KiB", "KiB", 8ULL << 10}, {"MiB", "MiB", 8ULL << 20},
     {"GiB", "GiB", 8ULL << 30}, {"TiB", "TiB", 8ULL << 40}, {"PiB", "PiB", 8ULL << 50},
 };
-// BIPM Principles Governing Photometry gives the SI definitions. NIST
-// SP 811 B.9 (Light) confirms the customary factors. A foot-candle is
-// one lumen per square international foot (FHWA Lighting Handbook).
-constexpr Unit illuminance_units[] = {
-    {"lx", "lx", 1}, {"mlx", "mlx", 1e-3}, {"klx", "klx", 1e3}, {"ph", "ph", 1e4},
-    {"fc", "fc", 1 / (foot * foot)},
+constexpr Unit transfer_units[] = {
+    {"bps", "bps", 1}, {"kbps", "kbps", 1e3}, {"Mbps", "Mbps", 1e6},
+    {"Gbps", "Gbps", 1e9}, {"Tbps", "Tbps", 1e12},
 };
-constexpr Unit luminous_intensity_units[] = {
-    {"cd", "cd", 1}, {"mcd", "mcd", 1e-3}, {"kcd", "kcd", 1e3},
-};
-constexpr Unit luminous_flux_units[] = {
-    {"lm", "lm", 1}, {"mlm", "mlm", 1e-3}, {"klm", "klm", 1e3},
-};
-// NBS Handbook 89, §II.A.13(e), gives the nit, stilb, lambert and
-// apostilb relations. NBS Technical Note 910-1 gives the foot-lambert
-// as 1/π cd/ft². These definitions use the binary core's shared π.
-constexpr Unit luminance_units[] = {
-    {"cd_m2", "cd/m^2", 1}, {"nt", "nt", 1}, {"sb", "sb", 1e4}, {"lambert", "L", 1e4 / PI},
-    {"asb", "asb", 1 / PI}, {"fL", "fL", 1 / (PI * foot * foot)},
+constexpr Unit fuel_units[] = {
+    {"km_L", "km/L", 1}, {"L_100km", "L/100km", 100, 0, nullptr, true},
+    {"mpgUS", "mpgUS", mile / (1e6 * us_gallon)},
+    {"mpgUK", "mpgUK", mile / (1e6 * uk_gallon)},
 };
 constexpr Category categories[] = {
     category("length", "LENG", "m", length_units),
@@ -210,18 +202,21 @@ constexpr Category categories[] = {
     category("angle", "ANGLE", "rad", angle_units),
     category("frequency", "FREQ", "Hz", frequency_units),
     category("density", "DENS", "kg_m3", density_units),
-    category("data", "DATA", "bit", data_units),
-    {"light", "LIGHT", {
-        group("ILLUM", "lx", illuminance_units),
-        group("INTENS", "cd", luminous_intensity_units),
-        group("FLUX", "lm", luminous_flux_units),
-        group("LUMIN", "cd_m2", luminance_units),
-    }, 4},
+    {"data", "DATA", {
+        group("TRANS", "bps", transfer_units),
+        group("STOR", "bit", storage_units),
+    }, 2},
+    {"fuel", "FUEL", {{nullptr, "km_L", fuel_units, 4, false, true}}, 1},
 };
 constexpr int category_count = sizeof categories / sizeof *categories;
 
 double convert(double input, const Unit &source, const Unit &target)
 {
+    if (source.reciprocal)
+        return (source.scale / target.scale) / input;
+    if (target.reciprocal)
+        return (target.scale / source.scale) / input;
+
     // Compose the ratio first to avoid overflow through the canonical unit.
     const double ratio = source.scale / target.scale;
     if (source.absolute_zero == 0 && target.absolute_zero == 0)
@@ -333,7 +328,8 @@ void UnitsMenu::select(int slot)
     const Unit &source_unit = current.units[source_ < 0 ? target : source_];
     // Compare in the source scale before arithmetic so rounding cannot
     // hide a below-boundary input or reject the exact boundary.
-    if (current.temperature && input < source_unit.absolute_zero) {
+    if ((current.temperature && input < source_unit.absolute_zero)
+            || (current.fuel && input <= 0)) {
         cg42_replace_real_x(0, ERR_INVALID_DATA);
         return;
     }

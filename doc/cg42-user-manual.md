@@ -4,7 +4,7 @@ CG42 is a Free42-based RPN calculator for the Casio fx-CG50. It uses the CG50's 
 
 ## 1. Get started
 
-In emuCasioCalc, use **File → Open** to load [CG42.g3a](../CG42.g3a). A fresh session may show **Memory Clear**. From the stack, **EXIT** saves and returns to the Casio menu. **SHIFT → EXIT (QUIT)** returns without saving. In a menu or prompt, **EXIT** backs out or cancels.
+This manual describes CG42 **v0.3.7**. In emuCasioCalc, use **File → Open** to load `CG42.g3a`. A fresh session may show **Memory Clear**. **EXIT** backs out one menu level and does nothing on the idle stack. **SHIFT → EXIT** saves and requests the Casio menu. It cancels unfinished entry before saving.
 
 The examples use CG50 key labels. A sequence such as **SHIFT → 5** means tap and release **SHIFT**, then press **5**. The **SHIFT** indicator shows that the next key will use its secondary action. In the store and run instructions, **the → key** means the physical arrow key to the right of the comma.
 
@@ -12,11 +12,11 @@ The examples use CG50 key labels. A sequence such as **SHIFT → 5** means tap a
 
 ### First run on an fx-CG50
 
-1. Connect the calculator to your computer and choose USB Flash on the calculator. Copy [CG42.g3a](../CG42.g3a) to the top level of the mounted calculator drive. Eject the drive, disconnect the cable, and launch the add-in from the Casio main menu. Check that all four rows **T, Z, Y, X** are readable.
+1. Connect the calculator to your computer and choose USB Flash on the calculator. Copy `CG42.g3a` to the top level of the mounted calculator drive. Eject the drive, disconnect the cable, and launch the add-in from the Casio main menu. Check that all four rows **T, Z, Y, X** are readable.
 2. Press **2 EXE 3 +**. X should show **5**.
 3. Press **SHIFT**, then **x²**. X should show approximately **2.2361** in the default format, and the SHIFT indicator should clear. Press **OPTN** and confirm the bottom labels align with **F1–F6**. Press **F1** to select **FCN**, then use **EXIT** until the stack is visible again.
 4. Press **1 a b/c 3 EXE**, then **F↔D**. X should show **1/3**. Follow the [named STO/RCL example](#6-store-and-recall-values) to store and recall **42** as **RATE**.
-5. Press **EXIT** from the normal stack display. Confirm you return to the Casio main menu, then relaunch the add-in and check that the stack is restored and **RATE** still recalls 42.
+5. Press **SHIFT → EXIT**. Confirm you return to the Casio main menu, then relaunch the add-in and check that the stack is restored and **RATE** still recalls 42.
 
 If the add-in fails to launch or the arithmetic in step 2 gives an unexpected result, stop there and note which keys you pressed and exactly what the screen showed. A photo of the screen is useful.
 
@@ -264,12 +264,9 @@ From the decimal stack, type a number and press **MENU → UP → F2
 |---|---|---|---|---|---|---|
 | 1 | LENG | AREA | VOL | MASS | TIME | SPEED |
 | 2 | ACCEL | FORCE | PRESS | ENRGY | POWER | TORQ |
-| 3 | TEMP | ANGLE | FREQ | DENS | DATA | LIGHT |
+| 3 | TEMP | ANGLE | FREQ | DENS | DATA | FUEL |
 
-Open a category. F1 on the first unit page is the SI reference unit, or
-bit in DATA. SI multiples and submultiples come next where available,
-then other metric or conventional units, then customary units. DATA
-lists decimal units before binary units.
+Open a category. F1 on the first unit page is the SI reference unit where one applies. SI multiples and submultiples come next where available, then other metric or conventional units, then customary units. DATA opens TRANS and STOR groups. TRANS uses bit/s as its reference, while STOR uses bit.
 
 The first unit key you press labels X. Each following unit key
 converts X immediately and becomes the source for the next conversion.
@@ -316,24 +313,36 @@ The following labels are in softkey order. The **→** symbol separates unit pag
 | ANGLE | rad, deg, arcmin, arcsec, grad, rev |
 | FREQ | Hz, mHz, kHz, MHz, GHz, THz → rps, rpm |
 | DENS | kg/m³, g/cm³, g/L, kg/L, g/mL, lb/ft³ → lb/in³, lb/galUS, lb/galUK |
-| DATA | bit, kbit, Mbit, Gbit, B, kB → MB, GB, TB, PB, KiB, MiB → GiB, TiB, PiB |
-| LIGHT | Choose ILLUM, INTENS, FLUX or LUMIN |
+| DATA | Select TRANS or STOR |
+| FUEL | km/L, L/100km, mpgUS, mpgUK |
 
-In **LIGHT**, choose a quantity with **F1–F4**, then select the source
-and target from that group's unit list. **EXIT** returns to the four
-groups and clears the source unit. A second **EXIT** returns to category
-page 3.
+DATA opens two groups. Select **TRANS** for transfer rates or **STOR**
+for storage sizes. In either group, select a source unit, then select a
+target unit to convert X. **EXIT** from a unit list clears the source and
+returns to the group selector. A second **EXIT** returns to the category
+list.
 
-| Softkey | Quantity | Units in F1–F6 order |
-|---|---|---|
-| F1 ILLUM | Illuminance | lx, mlx, klx, ph, fc |
-| F2 INTENS | Luminous intensity | cd, mcd, kcd |
-| F3 FLUX | Luminous flux | lm, mlm, klm |
-| F4 LUMIN | Luminance | cd/m², nt, sb, L, asb, fL |
+| Group | Units in F1–F6 order |
+|---|---|
+| TRANS | bps, kbps, Mbps, Gbps, Tbps |
+| STOR | bit, kbit, Mbit, Gbit, B, kB → MB, GB, TB, PB, KiB, MiB → GiB, TiB, PiB |
 
-For example, with 1 in X, select **LIGHT → F1 (ILLUM) → F5 (fc) →
-F1 (lx)** for about 10.7639104 lx. `L` in the LUMIN group means
-lambert. [BIPM Principles Governing Photometry](https://www.bipm.org/documents/20126/27085544/bipm%20publication-ID-3320.pdf/#page=8) · [NIST light conversion factors](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9#Light)
+With 1 in X, select **DATA → TRANS → F4 (Gbps) → F2 (kbps)** for
+1,000,000 kbps. In **STOR**, 1 MB equals 8,000 kbit and 1 MiB equals
+1.048576 MB. TRANS uses decimal rate prefixes. STOR includes both
+decimal byte sizes and binary IEC sizes.
+
+### Fuel consumption
+
+Select **FUEL** on category page 3. The four units are **km/L**,
+**L/100km**, **mpgUS**, and **mpgUK**. The mpg labels distinguish the US
+and Imperial gallons. Select a source unit, then a target unit to convert
+X. Fuel values must be positive. Zero and negative inputs display
+**Invalid Data** and remain unchanged.
+
+With 10 in X, select **FUEL → F1 (km/L) → F2 (L/100km)** for 10 L/100km.
+With 1 in X, select **FUEL → F3 (mpgUS) → F4 (mpgUK)** for approximately
+1.20095 mpgUK. EXIT returns to the category list.
 
 The conventional mmHg and inHg factors use seven significant digits
 from NIST. BTU is the International Table unit, cal
@@ -389,7 +398,7 @@ names with the printed red letters and press **EXE**.
 
 Use the subtraction key **−** for red **Y**. Run **DATE** again to see
 the selected format. Date calculations also interpret numeric date
-arguments in the selected order. A normal **EXIT** saves the preference
+arguments in the selected order. **SHIFT → EXIT** saves the preference
 with the session.
 
 ## 8. Program menus, matrices, and lists
@@ -457,29 +466,28 @@ CG42 maintains **one calculator session**. There is no in-app
 [RAW transfer](#10-transfer-programs-with-free42) to import and export
 programs. RAW transfers carry program instructions.
 
-From the ordinary stack display, choose how to leave CG42:
+From the ordinary stack or an eligible nested menu, press **SHIFT**, then
+**EXIT** to save the stack, registers, named variables, programs, and
+Free42 settings, then request the Casio menu. Every successful exit saves the session.
+SHIFT+EXIT closes any open
+Free42 or CG42 menu before saving. Whenever CG42 starts or restarts,
+including after **SHIFT → EXIT**, it opens at the main screen with all
+menus closed. Any unfinished numeric, Alpha, fraction, or command entry is
+cancelled before saving. Programs,
+paused programs, INPUT prompts, and active matrix or list editors must
+be stopped or closed first.
 
-- **EXIT** saves the stack, registers, named variables, programs, and
-  Free42 settings before opening the Casio menu.
-- **SHIFT → EXIT (QUIT)** opens the Casio menu without saving or asking
-  for confirmation. Changes since the last successful save are discarded
-  when you reopen CG42. RAW exports and clock settings already written
-  separately remain in effect.
-
-At a running program’s **INPUT** prompt, press **EXIT** to cancel input
-and stay in CG42. A subsequent **EXIT** from the ordinary stack saves
-the session.
+Plain **EXIT** backs out one level at a time. From the idle stack it does
+nothing and creates no save. Use it to close nested menus, then use
+**SHIFT → EXIT** when you are ready to commit the session and leave.
 
 The session files live in the root of calculator storage:
 
 | File | Purpose |
 | --- | --- |
-| `CG42.sav` | The current saved session. A successful EXIT updates this file. |
+| `CG42.sav` | The current saved session. A successful **SHIFT → EXIT** updates this file. |
 | `CG42.bak` | The previous good save, used automatically if the main save cannot be loaded. |
 | `CG42.tmp` | A staging file used during a save. The loader skips it. |
-
-The side-by-side **CG42 NS** test build uses `CG42NS.sav`,
-`CG42NS.bak`, and `CG42NS.tmp` in the same location.
 
 Every time you open CG42 from the Casio menu, CG42 tries `CG42.sav`
 first and then `CG42.bak`, even if Casio kept the add-in loaded.
@@ -488,18 +496,18 @@ files CG42 starts fresh. If files are present but neither can be loaded,
 CG42 reports **Saved session unavailable** and starts fresh.
 
 If saving fails, CG42 stays open and displays the failed save step.
-**EXIT** from the stack retries the save. **SHIFT → EXIT** leaves
-without saving. Closing the emulator directly
-can lose changes since the last successful save. The emulator stores
+Use **SHIFT → EXIT** again to retry. Closing the emulator directly can
+lose changes since the last successful save. The emulator stores
 these files under `storage/fls0/` in its working directory.
 
-### Power off
+### Turn the calculator off and on
 
-The **SHIFT → AC/ON (OFF)** shortcut displays the OFF unavailable notice.
+The **SHIFT → AC/ON (OFF)** shortcut briefly displays the OFF
+unavailable notice at the top of the screen.
 A program that reaches **OFF** stops, leaving CG42 open.
-From the ordinary stack, press **EXIT** to save and leave, or
-**SHIFT → EXIT (QUIT)** to leave without saving. Power off from the
-Casio menu. After waking, select CG42 to load the saved session.
+From the ordinary stack, press **SHIFT → EXIT** to save and request
+the Casio menu. Turn the calculator off and back on under Casio OS.
+Select CG42 from the Casio menu to load the saved session.
 Plain **AC/ON** inside CG42 clears X.
 
 ## 10. Transfer programs with Free42
@@ -518,8 +526,8 @@ case-insensitive. If a global label already exists or appears twice
 in the file, **EXE** keeps the import and **EXIT** undoes it. Free42's
 lookup uses the last occurrence of a duplicate global label. CG42
 restores the original session if the import is incomplete. Press
-**EXIT** twice from Programs to return to the stack, then press
-**EXIT** once more to save your calculator session.
+**EXIT** twice from Programs to return to the stack. Press
+**SHIFT → EXIT** to save your calculator session and leave.
 
 **Export.** In Programs, press **F2 (Export)**. Select one program
 with **UP/DOWN**, then press **EXE**. The initial filename comes from

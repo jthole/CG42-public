@@ -9,8 +9,8 @@ All 69 cases passed in emuCasioCalc and on the user's physical fx-CG50.
 
 ## Run on the fx-CG50
 
-1. Start from a disposable calculator session or save a checkpoint before
-   running. The suite modifies the stack, ALPHA, registers 00 and 01, the
+1. Start from a disposable session or save with **SHIFT → EXIT** and
+   back up your session files over USB before importing. The suite modifies the stack, ALPHA, registers 00 and 01, the
    configured statistics registers, flag 00, the random sequence, display
    and calculation modes, and variables named `CGCASE`, `CGVAL`,
    `CGPTR`, `CGCTR`, `CGTXT`, and `CGMAT`. It expects at least two
@@ -24,9 +24,9 @@ All 69 cases passed in emuCasioCalc and on the user's physical fx-CG50.
    case number in X. If Free42 stops with a calculator error, recall
    `CGCASE` to find the active case. Success leaves `CGCASE` at zero.
 
-If you saved a checkpoint, use **SHIFT → EXIT (QUIT)** from the stack to
-discard the run's changes. A checkpoint taken before import also discards
-the imported sample when you next launch CG42.
+To restore a backed-up session, use **SHIFT → EXIT** and replace the
+calculator’s session files with your pre-test copies over USB, then
+relaunch CG42.
 
 ## Case index
 

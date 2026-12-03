@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(CG42 VERSION 0.3.6 LANGUAGES C CXX)
+project(CG42 VERSION 0.3.7 LANGUAGES C CXX)
 
 if(NOT FXSDK_PLATFORM_LONG STREQUAL "fxCG50")
     message(FATAL_ERROR "Use fxsdk build-cg to build the Casio fx-CG50 add-in.")
@@ -124,19 +124,9 @@ target_include_directories(cg42 PRIVATE "${FREE42_COMMON}" "${CONVERSION_DIR}")
 # Use fxlibc C headers directly in the freestanding C++ build.
 target_compile_definitions(cg42 PRIVATE FP_BINARY BID_BIG_ENDIAN=1 _GLIBCXX_INCLUDE_NEXT_C_HEADERS)
 set_target_properties(cg42 PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS OFF)
-target_compile_options(cg42 PRIVATE -include "${CMAKE_CURRENT_BINARY_DIR}/core_tables.h" -Os -fno-exceptions -fno-rtti)
+target_compile_options(cg42 PRIVATE -Os
+    "$<$<COMPILE_LANGUAGE:CXX>:-include;${CMAKE_CURRENT_BINARY_DIR}/core_tables.h;-fno-exceptions;-fno-rtti>")
 target_link_libraries(cg42 PRIVATE Gint::Gint m)
-option(CG42_TEST_BUILD "Package a side-by-side candidate with separate session files" OFF)
-if(CG42_TEST_BUILD)
-    target_compile_definitions(cg42 PRIVATE CG42_SESSION_BASENAME="CG42NS")
-    set(addin_file "work/diags/no-suspend-light/CG42NS.g3a")
-    set(addin_name "CG42 NS")
-    set(addin_version "00.03.0701")
-    file(MAKE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/work/diags/no-suspend-light")
-else()
-    set(addin_file "CG42.g3a")
-    set(addin_name "CG42")
-    set(addin_version "00.03.0006")
-endif()
-generate_g3a(TARGET cg42 OUTPUT "${addin_file}" NAME "${addin_name}"
-    VERSION "${addin_version}" ICONS assets/icon-unselected.png assets/icon-selected.png)
+target_sources(cg42 PRIVATE src/timer_menu.c)
+generate_g3a(TARGET cg42 OUTPUT CG42.g3a NAME CG42
+    VERSION "00.03.0007" ICONS assets/icon-unselected.png assets/icon-selected.png)

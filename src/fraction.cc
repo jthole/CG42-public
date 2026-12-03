@@ -226,6 +226,11 @@ void reset_fraction_ui()
     view = FractionView::decimal;
 }
 
+bool fraction_entry_active()
+{
+    return entry.active;
+}
+
 bool fraction_key(int key, bool shifted)
 {
     if (entry.active) {

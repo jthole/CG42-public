@@ -35,8 +35,8 @@ def check(emulator, addin, work):
     input_file = folder / "01 Mixed programs.RAW"
     input_file.write_bytes(CIRC + DBL)
 
-    run(f"{PROGRAMS},F1,EXE,EXIT,{BACK_TO_STACK},EXIT")
-    run(f"{PROGRAMS},{IMPORT_FIRST},EXE,{BACK_TO_STACK},EXIT")
+    run(f"{PROGRAMS},F1,EXE,EXIT,{BACK_TO_STACK},SHIFT,EXIT")
+    run(f"{PROGRAMS},{IMPORT_FIRST},EXE,{BACK_TO_STACK},SHIFT,EXIT")
     assert_clean()
     # Relaunch, export each program separately, and compare desktop bytes.
     run(f"{PROGRAMS},F2,EXE,EXE,EXE,F2,DOWN,EXE,EXE,EXE,{BACK_TO_STACK}")
@@ -58,11 +58,12 @@ def check(emulator, addin, work):
     primary = folder.parent / "CG42.sav"
     before_save = primary.read_bytes()
     run(f"{PROGRAMS},{IMPORT_FIRST},EXE,{BACK_TO_STACK},XOT,ALPHA,DIV,EXE,"
-        "wait 300ms,shot input.png,EXIT,shot cancelled.png")
+        "wait 300ms,shot input.png,SHIFT,EXIT,shot blocked.png,EXIT,shot cancelled.png")
+    assert (work / "input.png").read_bytes() == (work / "blocked.png").read_bytes()
     assert (work / "input.png").read_bytes() != (work / "cancelled.png").read_bytes()
     assert primary.read_bytes() == before_save
     prompt_program.unlink()
-    print("PASS EXIT cancels program INPUT without saving")
+    print("PASS SHIFT+EXIT is blocked at INPUT and EXIT cancels without saving")
 
     # LBL "T", OFF, 5, END. OFF stops before 5 and leaves CG42 usable.
     off_program = folder / "00 Off.raw"

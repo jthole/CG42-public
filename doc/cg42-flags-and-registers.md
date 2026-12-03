@@ -130,7 +130,7 @@ Changing SIZE does not move the statistics start. If the bank is too
 small, expand it or give statistics another valid range. **CLΣ** clears
 the currently configured statistics cells.
 
-A successful **EXIT** from the stack saves the bank and the flags in
+A successful **SHIFT → EXIT** saves the bank and the flags in
 the CG42 session. RAW program files carry instructions and do not
 include the current register values or flag settings. See the
 [user manual](cg42-user-manual.md#9-save-and-restore-a-session).

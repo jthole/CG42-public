@@ -12,12 +12,12 @@ Reference points are the screenprint, [current key map](../src/keymap.cc), [shel
 |---|---|---|---|
 | F1–F6 | Select the corresponding displayed menu slot | Reserved | **Current.** Leave them idle with no menu. Scientific keys never select a softkey. Keep labels aligned along the bottom edge. Ordinary command selections keep the menu visible until EXIT. |
 | OPTN | CATALOG | Reserved | **Current.** Main discovery route for functions without a printed key. |
-| MENU | Three-page launcher including TIME, PGM.FCN, CUSTOM, SOLVE, INTEG, ASSIGN, CPLX, and UNITS | Setup | **Current.** UP from page 1 wraps to CPLX (F1) and UNITS (F2). UNITS opens from the decimal stack and offers 18 categories across three pages. Each list starts at F1 with its SI reference unit, or bit in DATA. Page 3 F6 opens LIGHT with four photometric groups, each starting with its SI unit. EXIT from a launched menu returns to its launcher page. SETUP from the stack opens Clock (F1) and Programs (F2). |
+| MENU | Three-page launcher including TIME, PGM.FCN, CUSTOM, SOLVE, INTEG, ASSIGN, CPLX, and UNITS | Setup | **Current.** UP from page 1 wraps to CPLX (F1) and UNITS (F2). UNITS opens from the decimal stack and offers 18 categories across three pages. Each list starts at F1 with its reference unit. Page 3 includes DATA (TRANS and STOR) and FUEL. EXIT from a launched menu returns to its launcher page. SETUP from the stack opens Clock (F1) and Programs (F2). |
 | VARS | RCL | PRGM | **Current.** VARS is where to look up a stored variable. Shifted VARS follows the printed PRGM label. |
 | → | R/S | STO | **Current.** One-press stop remains reachable with a soft menu open. The arrow cues writing a value to a destination. |
 | SHIFT | Toggle the one-shot shifted layer | | **Current.** Keep the indicator visible while armed. |
 | ALPHA | Toggle the printed-letter layer where text is accepted | Toggle digit entry while ALPHA is active | **Current** for STO/RCL, XEQ, GTO, LBL, MVAR, EDITN, ASSIGN, and the native ALPHA menu. |
-| EXIT | Back or cancel. At the stack, save and leave | QUIT without saving from the stack | **Current.** Opening CG42 from the Casio menu reloads the last usable save after either action. |
+| EXIT | Back or cancel. Idle on the main stack | Save and return to the Casio menu | **Current.** SHIFT+EXIT saves the session and closes open menus. CG42 reloads the last usable save on launch. |
 | UP / DOWN | Browse program lines, or page a menu that supports it | Browse program lines in program mode | **Current.** Multi-page softkey menus show their page number and paging keys. Plain arrows still browse with a single-page menu open. Idle stack arrows remain unassigned. |
 | LEFT / RIGHT | Move between fraction fields | Reserved | **Current / proposed.** Also move within native matrix and list editors and Set Clock. The program listing uses only UP/DOWN. |
 | AC/ON | CLX | OFF unavailable | **Current.** SHIFT+AC/ON displays a notice. Leave CG42 and power off from the Casio menu. |
@@ -79,10 +79,10 @@ Start with named STO/RCL to make the printed red letters useful in everyday calc
 
 ## Suggested implementation order
 
-1. **Session persistence and exit.** Save on EXIT and restore on launch
-   are implemented and exercised in emuCasioCalc. On hardware, verify
-   relaunch, low storage, and recovery after an interrupted write.
-   SHIFT+EXIT returns to the Casio menu without saving.
+1. **Session persistence and exit.** Version 0.3.7 saves on
+   SHIFT+EXIT and restores the saved calculator session on launch. It
+   closes open menus, so launch starts at the main screen. Restoring the
+   last open menu and page is tracked in PROJECT_STATUS.md.
 2. **Command discovery and named execution.** XEQ on X,T and printed
    ALPHA entry are implemented. The emulator verified typed command
    names, numeric arguments, and named and numbered program labels.
@@ -90,8 +90,8 @@ Start with named STO/RCL to make the printed red letters useful in everyday calc
    SOLVE, INTEG, and the printed List and Mat shortcuts are implemented.
    Physical arrows navigate the native array editor.
 4. **Programming and platform timing.** Add key repeat and execution
-   stepping. Use the Casio menu to power off. Check EXIT and
-   QUIT after extended standby from that menu on hardware.
+   stepping. Turn the calculator off and on from the Casio menu. Check relaunch
+   after extended standby on hardware.
 5. **Additional shell features.** Add setup controls when there are actual
    preferences to expose. Define what updates Ans and how it interacts with
    LAST X before assigning the printed shortcut.

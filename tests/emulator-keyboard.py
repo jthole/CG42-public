@@ -129,9 +129,9 @@ def transitions():
         for key in keys.split():
             yield Transition(f"{name}-{key}", path, key)
 
-    yield Transition("off-disabled-notice", STACK + ",SHIFT", "AC")
-    yield Transition("quit-restores-snapshot", STACK + ",EXIT,wait 400ms,9,SHIFT", "EXIT,wait 400ms",
-                     "parent", STACK, audit=False)
+    # The timed notice may expire during the final recording hold.
+    yield Transition("off-disabled-notice", STACK + ",SHIFT", "AC", audit=False)
+    yield Transition("exit-idle-is-silent", STACK, "EXIT", "same")
     yield Transition("alpha-digit-toggle", "ALPHA,SHIFT", "ALPHA")
     yield Transition("program-left-reserved", "SHIFT,VARS", "LEFT", "same")
     yield Transition("program-right-reserved", "SHIFT,VARS", "RIGHT", "same")

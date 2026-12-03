@@ -23,7 +23,7 @@ XEQ_PROGRAM = "XOT,F1"
 BUILD_PROGRAM = (
     "SHIFT,VARS,XOT,ALPHA,ARROW,LOG,ARROW,EXE,wait 350ms,"
     "ALPHA,DIV,MULT,DIV,EXE,1,EXE,XOT,ALPHA,4,MULT,COS,EXE,"
-    "2,EXE,XOT,ALPHA,6,DIV,8,EXE,SHIFT,VARS,EXIT"
+    "2,EXE,XOT,ALPHA,6,DIV,8,EXE,SHIFT,VARS,SHIFT,EXIT"
 )
 
 
@@ -108,7 +108,7 @@ def check_units(run, expect_equal):
     expect_equal(actual, expected, "UNITS overflow leaves X intact and reports Free42's range error")
 
 
-def check_units_session(run, expect_equal, work, basename):
+def check_units_session(run, expect_equal, work):
     session = work / "units-session"
     session.mkdir()
     (expected, input_x) = run(
@@ -117,11 +117,11 @@ def check_units_session(run, expect_equal, work, basename):
     )
     (before, categories, untagged, resumed) = run(
         f"5,{LENGTH},F1,DOWN,F5,{EXIT_UNITS},shot before.png,{UNITS},shot categories.png,"
-        f"F1,shot untagged.png,{EXIT_UNITS},EXIT,wait 400ms,shot resumed.png",
+        f"F1,shot untagged.png,{EXIT_UNITS},SHIFT,EXIT,wait 400ms,shot resumed.png",
         "before", "categories", "untagged", "resumed", directory=session,
     )
     expect_equal(before, expected, "UNITS leaves the numeric yard result on the stack")
-    expect_equal(resumed, before, "EXIT reloads the converted numeric X without a suffix")
+    expect_equal(resumed, before, "SHIFT+EXIT reloads the converted numeric X without a suffix")
 
     (reopened, new_categories, new_length, relabelled, recalled) = run(
         f"shot reopened.png,{UNITS},shot new-categories.png,F1,shot new-length.png,"
@@ -135,19 +135,16 @@ def check_units_session(run, expect_equal, work, basename):
     expect_equal(rows(recalled, 106, 130), rows(input_x, 106, 130), "session reload preserves conversion LASTX")
 
     saves = session / "storage" / "fls0"
-    primary = saves / f"{basename}.sav"
+    primary = saves / "CG42.sav"
     original = primary.read_bytes()
-    (changed, discarded, after_quit_lastx) = run(
-        f"2,{LENGTH},F1,DOWN,F5,{EXIT_UNITS},shot changed.png,SHIFT,EXIT,wait 400ms,"
-        "shot discarded.png,SHIFT,EXE,shot after-quit-lastx.png",
-        "changed", "discarded", "after-quit-lastx", directory=session,
+    (changed, after_exit) = run(
+        f"2,{LENGTH},F1,DOWN,F5,{EXIT_UNITS},shot changed.png,EXIT,EXIT,shot after-exit.png",
+        "changed", "after-exit", directory=session,
     )
-    if changed == before:
-        raise AssertionError("the unsaved conversion must change X before QUIT")
-    expect_equal(discarded, before, "QUIT discards the unsaved conversion and reloads X")
-    expect_equal(after_quit_lastx, recalled, "QUIT reloads the saved conversion LASTX")
-    if primary.read_bytes() != original or (saves / f"{basename}.bak").exists():
-        raise AssertionError("QUIT modified the conversion session files")
+    assert changed != before, "The unsaved conversion should change X"
+    expect_equal(after_exit, changed, "Idle EXIT leaves the unsaved conversion on the stack")
+    assert primary.read_bytes() == original
+    assert not (saves / "CG42.bak").exists()
 
 
 def check_unit_categories(run, expect_equal):
@@ -220,7 +217,7 @@ def check_full_catalogue(run, expect_equal):
     )
     assert len({rows(page, 203, 224) for page in (one, two, three)}) == 3
     expect_equal(wrapped, one, "three UNITS category pages wrap to page one")
-    expect_equal(returned, three, "EXIT from LIGHT returns to category page three")
+    expect_equal(returned, three, "EXIT from FUEL returns to category page three")
 
     # Independent reference conversions for the new categories. After checking
     # the result, select the original unit again to exercise the reverse path.
@@ -237,8 +234,8 @@ def check_full_catalogue(run, expect_equal):
          "UP,F2", "F2", "F1", "3.141592654"),
         ("FREQ rpm to hertz", "", "60", "UP,F3", "DOWN,F2", "UP,F1", "1"),
         ("DENS g/cm³ to kg/m³", "", "1", "UP,F4", "F2", "F1", "1000"),
-        ("DATA KiB to bits", "", "1", "UP,F5", "DOWN,F5", "UP,F1", "8192"),
-        ("DATA kB to bits", "", "1", "UP,F5", "F6", "F1", "8000"),
+        ("DATA KiB to bits", "", "1", "UP,F5,F2", "DOWN,F5", "UP,F1", "8192"),
+        ("DATA kB to bits", "", "1", "UP,F5,F2", "F6", "F1", "8000"),
     )
     fix9 = "SHIFT,5,F1,0,9,EXIT"
     for name, mode, value, category, source, target, result in cases:
@@ -265,65 +262,77 @@ def check_full_catalogue(run, expect_equal):
                          "ANGLE conversion preserves GRAD mode")
 
 
-def check_light(run, expect_equal):
-    light = f"{UNITS},UP,F6"
-    (groups, blank_group, illuminance, one_page, source_selected, blank_unit, returned, intensity,
-     fresh_intensity, flux, luminance) = run(
-        f"1,EXE,{light},shot groups.png,F5,F6,shot blank-group.png,"
-        "F1,shot illuminance.png,DOWN,shot one-page.png,F5,shot source-selected.png,F6,shot blank-unit.png,"
-        "EXIT,shot returned.png,F2,shot intensity.png,EXIT,F3,shot flux.png,"
-        "EXIT,F4,shot luminance.png,EXIT,EXIT,EXIT,EXIT,"
-        f"{light},F2,shot fresh-intensity.png",
-        "groups", "blank-group", "illuminance", "one-page", "source-selected", "blank-unit",
-        "returned", "intensity", "fresh-intensity", "flux", "luminance",
-    )
-    expect_equal(blank_group, groups, "LIGHT group selector ignores blank softkeys")
-    expect_equal(one_page, illuminance, "ILLUM fits on one page")
-    expect_equal(blank_unit, source_selected, "ILLUM ignores a blank target softkey")
-    expect_equal(rows(source_selected, 203, 224), rows(illuminance, 203, 224),
-                 "source selection keeps only illuminance targets visible")
-    expect_equal(returned, groups, "EXIT clears the LIGHT source and returns to the group selector")
-    expect_equal(intensity, fresh_intensity, "entering INTENS starts without an illuminance source")
-    assert len({rows(menu, 203, 224) for menu in (illuminance, intensity, flux, luminance)}) == 4
+def numeric_keys(value):
+    return ",".join(["DP" if char == "." else char for char in value.lstrip("-")]
+                    + (["NEG"] if value.startswith("-") else []))
 
-    fix9 = "SHIFT,5,F1,0,9,EXIT"
-    # Definitions checked against BIPM photometry and NIST SP 811 B.9.
-    # Include every noncanonical unit in the four compatibility groups.
-    cases = (
-        ("mlx to lx", "F1", "F2", "F1", "0.001"),
-        ("klx to lx", "F1", "F3", "F1", "1000"),
-        ("fc to lx", "F1", "F5", "F1", "10.763910417"),
-        ("ph to lx", "F1", "F4", "F1", "10000"),
-        ("mcd to cd", "F2", "F2", "F1", "0.001"),
-        ("kcd to cd", "F2", "F3", "F1", "1000"),
-        ("mlm to lm", "F3", "F2", "F1", "0.001"),
-        ("klm to lm", "F3", "F3", "F1", "1000"),
-        ("nt to cd/m²", "F4", "F2", "F1", "1"),
-        ("sb to cd/m²", "F4", "F3", "F1", "10000"),
-        ("L to cd/m²", "F4", "F4", "F1", "3183.098861838"),
-        ("fL to cd/m²", "F4", "F6", "F1", "3.426259100"),
-        ("asb to cd/m²", "F4", "F5", "F1", "0.318309886"),
+
+def check_fuel_and_data(run, expect_equal):
+    fuel = f"{UNITS},UP,F6"
+    data = f"{UNITS},UP,F5"
+    fix7 = "SHIFT,5,F1,0,7,EXIT"
+
+    # Values equivalent to 20 km/L, rounded for the reference display.
+    equivalents = ("20", "5", "47.042916667", "56.496187266")
+    for source, value in enumerate(equivalents, 1):
+        for target, result in enumerate(equivalents, 1):
+            if source == target:
+                continue
+            (actual, expected) = run(
+                f"{fix7},{numeric_keys(value)},{fuel},F{source},F{target},{EXIT_UNITS},"
+                f"shot actual.png,AC,{numeric_keys(result)},EXE,shot expected.png",
+                "actual", "expected",
+            )
+            expect_equal(rows(actual, 106, 130), rows(expected, 106, 130),
+                         f"FUEL F{source} to F{target}")
+
+    for value in ("0", "1,NEG"):
+        untagged, rejected = run(
+            f"{value},EXE,{fuel},shot untagged.png,F1,shot rejected.png",
+            "untagged", "rejected",
+        )
+        expect_equal(rows(rejected, 106, 130), rows(untagged, 106, 130),
+                     "Invalid fuel source preserves X")
+        assert rejected != untagged, "Invalid fuel source must show an error"
+
+    (actual,) = run(f"SHIFT,0,{fuel},F1,{EXIT_UNITS},shot actual.png", "actual")
+    (expected,) = run("SHIFT,0,SHIFT,LPAR,shot expected.png", "expected")
+    expect_equal(actual, expected, "FUEL rejects complex X with Free42's type error")
+
+    prefix = "1,EXP,3,0,8"
+    (expected,) = run(f"{prefix},SQUARE,shot expected.png", "expected")
+    (actual,) = run(f"{prefix},{fuel},F1,F4,{EXIT_UNITS},shot actual.png", "actual")
+    expect_equal(actual, expected, "FUEL overflow keeps X and reports Free42's range error")
+
+    groups, blank, trans, back_trans, stor, paged, back_stor, category = run(
+        f"1,EXE,{data},shot groups.png,F6,shot blank.png,F1,F4,shot trans.png,EXIT,"
+        "shot back-trans.png,F2,F6,shot stor.png,DOWN,shot paged.png,"
+        "EXIT,shot back-stor.png,EXIT,shot category.png",
+        "groups", "blank", "trans", "back-trans", "stor", "paged", "back-stor", "category",
     )
-    for name, group, source, target, result in cases:
-        digits = ",".join("DP" if char == "." else char for char in result)
-        (original, reference) = run(
-            f"{fix9},1,EXE,shot original.png,AC,{digits},EXE,shot reference.png",
-            "original", "reference",
+    expect_equal(blank, groups, "DATA ignores blank group keys")
+    expect_equal(back_trans, groups, "EXIT clears TRANS source and returns to DATA")
+    expect_equal(back_stor, groups, "EXIT clears STOR source and returns to DATA")
+    assert rows(stor, 203, 224) != rows(paged, 203, 224)
+    expect_equal(rows(stor, 106, 130), rows(paged, 106, 130), "STOR paging retains source")
+    assert rows(trans, 203, 224) != rows(stor, 203, 224)
+    (expected_category,) = run(f"1,EXE,{UNITS},UP,shot expected.png", "expected")
+    expect_equal(category, expected_category, "EXIT from DATA returns to UNITS page three")
+
+    for group, keys, result in (
+        ("F1", "F4,F2", "1000000"),
+        ("F2", "DOWN,F1,UP,F2", "8000"),
+        ("F2", "DOWN,F6,F1", "1.048576"),
+    ):
+        actual, expected = run(
+            f"{fix7},1,{data},{group},{keys},EXIT,{EXIT_UNITS},shot actual.png,"
+            f"AC,{numeric_keys(result)},EXE,shot expected.png",
+            "actual", "expected",
         )
-        (forward, reverse) = run(
-            f"{fix9},1,{light},{group},{source},{target},EXIT,{EXIT_UNITS},shot forward.png,"
-            f"{light},{group},{target},{source},EXIT,{EXIT_UNITS},shot reverse.png",
-            "forward", "reverse",
-        )
-        expect_equal(rows(forward, 106, 130), rows(reference, 106, 130), f"LIGHT {name}")
-        expect_equal(rows(reverse, 106, 130), rows(original, 106, 130), f"LIGHT {name} round trip")
+        expect_equal(rows(actual, 106, 130), rows(expected, 106, 130), "DATA conversion")
 
 
 def check_temperature(run, expect_equal):
-    def numeric_keys(value):
-        return ",".join(["DP" if char == "." else char for char in value.lstrip("-")]
-                        + (["NEG"] if value.startswith("-") else []))
-
     fix9 = "SHIFT,5,F1,0,9,EXIT"
     scales = (
         ("Celsius", "F2", "-273.15", "-273.150000001"),
@@ -362,7 +371,52 @@ def check_temperature(run, expect_equal):
                      f"TEMP {value} converts to {result} via {keys}")
 
 
-def run_smoke_test(emulator, addin, work, basename):
+def check_exit_menus(run, expect_equal, work):
+    for name, keys in (
+        ("STAT sums", "MENU,F1,DOWN,F4"),
+        ("PROB", "MENU,F2"),
+        ("CONV", "MENU,F5"),
+        ("TIME", HMS_PAGE),
+        ("UNITS", LENGTH),
+    ):
+        directory = work / f"save-{name}"
+        directory.mkdir()
+        stack, menu, returned = run(
+            f"2,EXE,3,EXE,4,EXE,shot stack.png,{keys},shot menu.png,"
+            "SHIFT,EXIT,wait 400ms,shot returned.png",
+            "stack", "menu", "returned", directory=directory,
+        )
+        assert menu != stack, f"{name} must be open before SHIFT+EXIT"
+        expect_equal(returned, stack, f"SHIFT+EXIT from {name} redraws the full stack")
+        (reopened,) = run("shot reopened.png", "reopened", directory=directory)
+        expect_equal(reopened, stack, f"Fresh launch after saving from {name} restores the full stack")
+
+
+def check_exit_entries(run, expect_equal, work):
+    for name, setup, pending, reference in (
+        ("numeric", "7,EXE", "4,5", "4,DEL"),
+        ("fraction", "7,EXE", "FRAC,1", "FRAC,1,EXIT"),
+        ("Alpha", "7,EXE,ALPHA,1,EXE", "ALPHA,2", "ALPHA,EXIT"),
+    ):
+        directory = work / f"exit-{name}"
+        directory.mkdir()
+        (expected,) = run(f"{setup},{reference},shot expected.png", "expected")
+        run(f"{setup},{pending},SHIFT,EXIT,wait 400ms", directory=directory)
+        (actual,) = run("shot actual.png", "actual", directory=directory)
+        expect_equal(actual, expected, f"SHIFT+EXIT cancels unfinished {name} entry")
+        if name == "Alpha":
+            (expected_alpha,) = run(f"{setup},ALPHA,shot expected-alpha.png", "expected-alpha")
+            (actual_alpha,) = run("ALPHA,shot actual-alpha.png", "actual-alpha", directory=directory)
+            expect_equal(actual_alpha, expected_alpha, "SHIFT+EXIT restores the pre-entry Alpha register")
+
+    blocked = work / "exit-blocked"
+    blocked.mkdir()
+    run("SHIFT,VARS,SHIFT,EXIT", directory=blocked)
+    assert not list((blocked / "storage" / "fls0").glob("CG42.*"))
+    print("PASS SHIFT+EXIT in program mode does not save", flush=True)
+
+
+def run_smoke_test(emulator, addin, work):
     check_menu_exit_frames(emulator, addin, work)
 
     def run(keys, *shots, directory=work):
@@ -382,12 +436,14 @@ def run_smoke_test(emulator, addin, work, basename):
         print(f"PASS {description}", flush=True)
 
     check_units(run, expect_equal)
-    check_units_session(run, expect_equal, work, basename)
+    check_units_session(run, expect_equal, work)
     check_unit_categories(run, expect_equal)
     check_volume_paging(run, expect_equal)
     check_temperature(run, expect_equal)
     check_full_catalogue(run, expect_equal)
-    check_light(run, expect_equal)
+    check_fuel_and_data(run, expect_equal)
+    check_exit_menus(run, expect_equal, work)
+    check_exit_entries(run, expect_equal, work)
 
     entry = "1,2,DP,5,DEL,7,NEG,EXP,2"
     for page in ("MENU", "MENU,DOWN", "MENU,UP"):
@@ -595,50 +651,52 @@ def run_smoke_test(emulator, addin, work, basename):
     session_work = work / "session"
     session_work.mkdir()
     saves = session_work / "storage" / "fls0"
-    fresh, discarded = run(
-        "shot fresh.png,8,EXE,SHIFT,EXIT,wait 400ms,shot discarded.png",
-        "fresh", "discarded", directory=session_work,
+    live, after_exit = run(
+        "8,EXE,shot live.png,EXIT,EXIT,shot after-exit.png",
+        "live", "after-exit", directory=session_work,
     )
-    expect_equal(discarded, fresh, "QUIT with no save reopens a fresh session")
-    if list(saves.glob(f"{basename}.*")):
-        raise AssertionError("QUIT with no save created a session file")
+    expect_equal(after_exit, live, "Repeated idle EXIT is silent")
+    assert not list(saves.glob("CG42.*"))
 
     saved, reopened, modified, off_notice = run(
-        "7,EXE,shot saved.png,EXIT,wait 400ms,shot reopened.png,"
+        f"7,EXE,shot saved.png,{LENGTH},SHIFT,EXIT,wait 400ms,shot reopened.png,"
         "8,EXE,shot modified.png,SHIFT,AC,wait 400ms,shot off-notice.png",
         "saved", "reopened", "modified", "off-notice", directory=session_work,
     )
-    expect_equal(reopened, saved, "EXIT saves and reloads on menu return")
+    expect_equal(reopened, saved, "SHIFT+EXIT saves from nested UNITS and reloads")
     expect_equal(rows(off_notice, 106, 130), rows(modified, 106, 130),
                  "Disabled OFF preserves live X")
-    if off_notice == modified:
-        raise AssertionError("Disabled OFF should display a notice")
-    if modified == saved:
-        raise AssertionError("Unsaved stack must differ from the saved stack")
-    primary = saves / f"{basename}.sav"
-    backup = saves / f"{basename}.bak"
+    assert rows(off_notice, 0, 20) != rows(modified, 0, 20)
+    primary = saves / "CG42.sav"
+    backup = saves / "CG42.bak"
     original = primary.read_bytes()
-    (after_quit,) = run(
-        "8,EXE,SHIFT,EXIT,wait 400ms,shot after-quit.png",
-        "after-quit", directory=session_work,
-    )
-    expect_equal(after_quit, saved, "QUIT discards unsaved changes on menu return")
-    if primary.read_bytes() != original or backup.exists():
-        raise AssertionError("QUIT modified the session files")
 
-    run("9,EXE,EXIT", directory=session_work)
-    if backup.read_bytes() != original:
-        raise AssertionError("EXIT should rotate the previous save into the backup")
-    primary.write_bytes(b"invalid CG42 session")
-    recovered, quit_recovered = run(
-        "shot recovered.png,8,EXE,SHIFT,EXIT,wait 400ms,shot quit-recovered.png",
-        "recovered", "quit-recovered", directory=session_work,
+    staging = saves / "CG42.tmp"
+    staging.mkdir()
+    blocker = staging / "blocker"
+    blocker.write_text("block staging")
+    changed, failed = run(
+        "8,EXE,shot changed.png,SHIFT,EXIT,wait 400ms,shot failed.png",
+        "changed", "failed", directory=session_work,
     )
-    if recovered == saved:
-        raise AssertionError("Backup recovery should display a notice")
-    expect_equal(quit_recovered, recovered, "QUIT reloads the backup when the main save is invalid")
-    if primary.read_bytes() != b"invalid CG42 session" or backup.read_bytes() != original:
-        raise AssertionError("QUIT recovery modified a session file")
+    expect_equal(rows(failed, 106, 130), rows(changed, 106, 130), "Save failure retains live X")
+    assert failed != changed, "Save failure should display a notice"
+    assert primary.read_bytes() == original
+    assert not backup.exists()
+    blocker.unlink()
+    staging.rmdir()
+
+    # Start an incomplete command, then save while cancelling the prompt.
+    run("9,EXE,XOT,SHIFT,EXIT", directory=session_work)
+    assert backup.read_bytes() == original, "SHIFT+EXIT rotates the previous save"
+    (latest,) = run("shot latest.png", "latest", directory=session_work)
+    (nine,) = run("9,EXE,shot nine.png", "nine")
+    expect_equal(rows(latest, 106, 130), rows(nine, 106, 130), "Command entry is cancelled before saving")
+    primary.write_bytes(b"invalid CG42 session")
+    (recovered,) = run("shot recovered.png", "recovered", directory=session_work)
+    expect_equal(rows(recovered, 106, 130), rows(saved, 106, 130), "Invalid primary restores backup X")
+    assert recovered != saved, "Backup recovery should display a notice"
+    assert backup.read_bytes() == original
 
 
 def main():
@@ -648,11 +706,9 @@ def main():
         default=ROOT.parent / "emuCasioCalc/build/emucasiocalc",
     )
     parser.add_argument("--addin", type=Path, default=ROOT / "CG42.g3a")
-    parser.add_argument("--session-basename", default="CG42")
     options = parser.parse_args()
     with TemporaryDirectory(prefix="cg42-smoke-") as work:
-        run_smoke_test(options.emulator.resolve(), options.addin.resolve(), Path(work),
-                       options.session_basename)
+        run_smoke_test(options.emulator.resolve(), options.addin.resolve(), Path(work))
 
 
 if __name__ == "__main__":
