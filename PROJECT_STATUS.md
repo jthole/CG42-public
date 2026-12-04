@@ -1,15 +1,18 @@
 # CG42 project status
 
-**v0.3.7** (add-in version `00.03.0007`) is prepared locally for
-[CG42-public](https://github.com/fxprgm/CG42-public), where v0.3.6 was
-the previous release. See the [v0.3.7 release notes](doc/release-notes-v0.3.7.md).
+**v0.3.7** (add-in version `00.03.0007`) is published in
+[jthole/CG42-public](https://github.com/jthole/CG42-public/releases/tag/v0.3.7).
+Commit `cb2474c` is on `main` and `dev`. The `dev` branch is the starting
+point for the next stable release. See the
+[v0.3.7 release notes](doc/release-notes-v0.3.7.md).
 
 ## v0.3.7 verification
 
 The release binary was built on 2026-12-03. Its SHA-256 is
 `208af3d669ec1fbc4a75ab2bb2ddbfe892484e6b072f95820a6d520a959646ed`.
 A clean rebuild from the corresponding source reproduced the executable
-payload byte for byte.
+payload byte for byte. The release includes only `CG42.g3a`. Internal
+side-by-side add-ins and build sources are excluded from the release.
 
 - **Physical fx-CG50, Casio OS v3.81.** The user verified UNITS, EXIT,
   and SHIFT+EXIT on candidate `00.03.0009` before release packaging.
@@ -50,6 +53,48 @@ do not infer exact redraw cost from the video alone. Keep emulator and
 hardware observations distinct.
 
 These observations were recorded before v0.3.7 packaging.
+
+## GitHub publishing notes
+
+GitHub publishing to `jthole/CG42-public` succeeded under the Sol model.
+The Luna model encountered `EROFS` while creating `.git/index.lock` in the
+sandbox. Outside the sandbox, the repository root filesystem was writable
+and staging and pushing succeeded.
+
+## Interim release v0.3.7-1
+
+See [release notes](doc/release-notes-v0.3.7-1.md).
+
+### Standby candidate
+
+Candidate `00.03.0011` saves the session before
+**SHIFT → AC/ON** suspends from inside CG42. It applies the fix suggested
+by GitHub user `fxprgm` for C47. CG42 calls Casio OS syscall `0x1834`
+before the timer handoff used by **SHIFT → EXIT**. Tested binary SHA-256:
+`fc84b19733bcd70ac2b0a1acf9bc4be278a47b971322d8061feb0480e4a3f241`.
+
+- **Physical fx-CG50, Casio OS v3.81.** On 2026-12-04, the user confirmed
+  successful suspend and resume after about one minute and after more than
+  120 minutes. The long trial ran from 10:16 to 14:23 local time, about
+  4 hours 7 minutes. **AC/ON** returned to CG42 with `2, 3, 4, 4` on the
+  stack. The first **SHIFT → EXIT** opened the Casio main menu and the user
+  relaunched CG42. The user then set the stack to `4, 3, 2, 2`, exited again,
+  and confirmed those values on the next launch. Hardware testing continues.
+- **emuCasioCalc.** The stack matched before OFF, after simulated wake,
+  and after a fresh launch. This emulator returns immediately from
+  PowerOff and does not implement `0x1834`.
+
+After the hardware trials, the menu handoff was simplified by removing
+unused trace data. The local `CG42.g3a` was rebuilt with the same version
+and has SHA-256
+`e4abe564917b8db07aad9e8ea38b895aed81006339dc0cdca8a4f0a2edc42956`.
+The user retested long standby and resume successfully on the fx-CG50.
+The original candidate binary is preserved locally at `work/CG42-hardware-confirmed-00.03.0011.g3a`.
+
+The standalone STBY-03 probe in `work/diags/gint-standby-03/` remains
+available if the hardware result calls for a closer look. It compares
+gint's normal handoff with CG42's timer handoff and samples the resume
+flag around each attempt.
 
 ## Next work
 

@@ -1,7 +1,7 @@
 CG42 for the Casio fx-CG50
 =========================
 
-Version 0.3.7. See doc/release-notes-v0.3.7.md and PROJECT_STATUS.md.
+Version 0.3.7-1. See doc/release-notes-v0.3.7-1.md and PROJECT_STATUS.md.
 
 CG42 is based on Free42 3.5.4 by Thomas Okken. CG42 is distributed under
 the GNU General Public License, version 2. See COPYING for the license
@@ -129,9 +129,7 @@ Tap ALPHA again at an empty name prompt to return to numbered entry.
 There is no separate CG50 register interface.
 SHIFT+MENU opens Setup. F1 opens Clock and F2 opens Programs.
 
-SHIFT+AC/ON displays an OFF unavailable notice. Use SHIFT+EXIT to save
-and return to the Casio menu. Turn the calculator off and back on under
-Casio OS, then select CG42 to resume the saved session.
+SHIFT+AC/ON saves the session and suspends CG42. Press AC/ON to wake.
 
 The four-register view and direct ALPHA for STO/RCL are implemented.
 Programs transfers Free42 RAW files through the CG42PROG storage folder.
@@ -191,8 +189,8 @@ Historical behavior recorded during the CG42 rename (2026-11-28)
 - Text entry. Ordinary STO/RCL prompts accept the CG50's printed red
   letters through a direct ALPHA layer. Other text contexts still lack
   that layer.
-- Lifecycle. Idle EXIT saves and returns to the Casio menu. Power off
-  from the Casio menu. Key repeat is absent.
+- Lifecycle. SHIFT+EXIT saves and returns to the Casio menu.
+  SHIFT+AC/ON saves and suspends the calculator. Key repeat is absent.
 - Platform services. The shell has no sound or printer output. Memory
   reports zero, low-battery status is always false, the automatic random
   seed is fixed, and elapsed milliseconds report zero. The shell defaults
@@ -512,3 +510,11 @@ closing menus on SHIFT+EXIT. On reopening, CG42 also refreshes older
 snapshots with an active native menu or a stale softkey image. This
 keeps the stack display consistent with the closed menu state. Saves
 retain the same format, and programs retain the same instructions.
+
+2026-12-04 — CG42 v0.3.7-1 restores the physical OFF shortcut disabled
+in v0.3.7. Free42 delegates power control to its host. CG42 saves before
+suspending and discards the wake press to preserve X. Before opening the
+Casio menu, SHIFT+EXIT calls syscall 0x1834 to handle wake after extended
+standby. GitHub user fxprgm suggested the fix for C47. Existing session
+files and RAW programs remain compatible. Programmable OFF still stops
+the program and leaves CG42 open.

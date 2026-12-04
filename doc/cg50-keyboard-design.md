@@ -20,7 +20,7 @@ Reference points are the screenprint, [current key map](../src/keymap.cc), [shel
 | EXIT | Back or cancel. Idle on the main stack | Save and return to the Casio menu | **Current.** SHIFT+EXIT saves the session and closes open menus. CG42 reloads the last usable save on launch. |
 | UP / DOWN | Browse program lines, or page a menu that supports it | Browse program lines in program mode | **Current.** Multi-page softkey menus show their page number and paging keys. Plain arrows still browse with a single-page menu open. Idle stack arrows remain unassigned. |
 | LEFT / RIGHT | Move between fraction fields | Reserved | **Current / proposed.** Also move within native matrix and list editors and Set Clock. The program listing uses only UP/DOWN. |
-| AC/ON | CLX | OFF unavailable | **Current.** SHIFT+AC/ON displays a notice. Leave CG42 and power off from the Casio menu. |
+| AC/ON | CLX | Save and suspend | **Current.** SHIFT+AC/ON saves before suspending. AC/ON wakes without clearing X. |
 | DEL | Free42 backspace | CLEAR | **Current.** Use Free42’s shifted backspace shortcut. The CG50 legend reads UNDO. |
 | EXE | ENTER or accept the current entry | LAST X | **Current.** In text entry, use EXE to accept the field. Reserve the printed CR action for a future multiline editor if one needs it. |
 | X,T | XEQ | DEG / RAD / GRAD selector | **Current.** XEQ opens native command and program entry. An open CG42 menu yields to XEQ and returns after cancellation or ordinary execution. The shifted key opens the angle selector. |

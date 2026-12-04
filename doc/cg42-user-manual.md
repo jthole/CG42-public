@@ -4,7 +4,7 @@ CG42 is a Free42-based RPN calculator for the Casio fx-CG50. It uses the CG50's 
 
 ## 1. Get started
 
-This manual describes CG42 **v0.3.7**. In emuCasioCalc, use **File → Open** to load `CG42.g3a`. A fresh session may show **Memory Clear**. **EXIT** backs out one menu level and does nothing on the idle stack. **SHIFT → EXIT** saves and requests the Casio menu. It cancels unfinished entry before saving.
+This manual describes CG42 **v0.3.7-1**. In emuCasioCalc, use **File → Open** to load `CG42.g3a`. A fresh session may show **Memory Clear**. **EXIT** backs out one menu level and does nothing on the idle stack. **SHIFT → EXIT** saves and requests the Casio menu. It cancels unfinished entry before saving.
 
 The examples use CG50 key labels. A sequence such as **SHIFT → 5** means tap and release **SHIFT**, then press **5**. The **SHIFT** indicator shows that the next key will use its secondary action. In the store and run instructions, **the → key** means the physical arrow key to the right of the comma.
 
@@ -485,7 +485,7 @@ The session files live in the root of calculator storage:
 
 | File | Purpose |
 | --- | --- |
-| `CG42.sav` | The current saved session. A successful **SHIFT → EXIT** updates this file. |
+| `CG42.sav` | The current saved session. Both **SHIFT → EXIT** and **SHIFT → AC/ON** update this file after a successful save. |
 | `CG42.bak` | The previous good save, used automatically if the main save cannot be loaded. |
 | `CG42.tmp` | A staging file used during a save. The loader skips it. |
 
@@ -502,13 +502,15 @@ these files under `storage/fls0/` in its working directory.
 
 ### Turn the calculator off and on
 
-The **SHIFT → AC/ON (OFF)** shortcut briefly displays the OFF
-unavailable notice at the top of the screen.
-A program that reaches **OFF** stops, leaving CG42 open.
-From the ordinary stack, press **SHIFT → EXIT** to save and request
-the Casio menu. Turn the calculator off and back on under Casio OS.
-Select CG42 from the Casio menu to load the saved session.
-Plain **AC/ON** inside CG42 clears X.
+Press **SHIFT → AC/ON (OFF)** to save your session and suspend CG42.
+The same entry and editor rules apply as for **SHIFT → EXIT**. If saving
+fails, CG42 stays open and displays the reason. Press **AC/ON** to wake
+with the saved stack intact. If Casio starts the add-in again, CG42 loads
+the saved session. Use **SHIFT → EXIT** to return to the Casio menu,
+including after extended standby.
+
+Plain **AC/ON** while CG42 is awake clears X. A program that reaches
+**OFF** stops and leaves CG42 open.
 
 ## 10. Transfer programs with Free42
 

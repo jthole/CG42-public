@@ -62,12 +62,11 @@ unsigned char native_bitmap[native_height][native_stride];
 
 int timeout_timer = -1;
 volatile int timeout_expired = 0;
-volatile int off_notice_expired = 0;
 volatile int redraw_wakeup = 0;
 
-int wake_for_timer(volatile int *expired)
+int wake_for_timeout()
 {
-    *expired = 1;
+    timeout_expired = 1;
     redraw_wakeup = 1;
     return TIMER_STOP;
 }
@@ -395,7 +394,7 @@ bool draw_unit_x(const char *unit)
 }
 
 void update_display(bool shifted, ShellMenu shell_menu, const UnitsMenu &units,
-                    bool alpha_digits, const char *notice, bool off_notice)
+                    bool alpha_digits, const char *notice)
 {
     static bool listing_was_visible = false;
     static bool units_notice_visible = false;
@@ -488,10 +487,6 @@ void update_display(bool shifted, ShellMenu shell_menu, const UnitsMenu &units,
         dtext(62, units_notice_top, C_BLACK, unit_below);
         units_notice_visible = true;
     }
-    if (off_notice) {
-        drect(0, 0, DWIDTH - 1, 16, C_WHITE);
-        dtext(8, 2, C_BLACK, "OFF unavailable. Use the Casio menu.");
-    }
     dupdate();
 }
 
@@ -517,6 +512,16 @@ const char *save_failure_notice(SessionSave result)
     return "Save failed";
 }
 
+void suspend_until_wake()
+{
+    gint_poweroff(true);
+    // Let the keyboard settle and discard the wake key so it cannot clear X.
+    sleep_ms(32);
+    while (keydown(KEY_ACON))
+        waitevent(NULL);
+    clearevents();
+}
+
 } // namespace
 
 int main()
@@ -530,13 +535,11 @@ int main()
     UnitsMenu units;
     bool alpha_digits = false;
     int alpha_command = CMD_NONE;
-    int off_notice_timer = -1;
     const auto redraw = [&](const char *notice = nullptr) {
         const int command = mode_command_entry ? incomplete_command : CMD_NONE;
         if (!direct_alpha_active() || alpha_command != command)
             alpha_digits = false;
-        update_display(shifted, shell_menu, units, alpha_digits, notice,
-                       off_notice_timer >= 0 && !off_notice_expired);
+        update_display(shifted, shell_menu, units, alpha_digits, notice);
     };
     redraw(load_notice(session));
 
@@ -544,7 +547,8 @@ int main()
     key_event_t deferred_press{};
     bool enqueued = false;
     bool keep_running = false;
-    bool save_and_exit_on_release = false;
+    enum class SessionAction { none, menu, suspend };
+    SessionAction action_on_release = SessionAction::none;
     ShellMenu suspended_menu = ShellMenu::none;
     int previous_native_menu = MENU_NONE;
     const auto finish_menu_xeq = [&] {
@@ -583,21 +587,16 @@ int main()
             alpha_length_before_entry = reg_alpha_length;
         }
         redraw_wakeup = 0;
-        if (off_notice_expired) {
-            off_notice_expired = 0;
-            off_notice_timer = -1;
-            redraw();
-        }
         key_event_t event = deferred_press;
         if (event.type == KEYEV_DOWN)
             deferred_press = {};
-        else if (!timeout_expired && !off_notice_expired)
+        else if (!timeout_expired)
             event = keep_running ? pollevent() : waitevent(&redraw_wakeup);
 
         // Free42 only tracks one press. Commit the active key before
         // dispatching the next press, and ignore its later physical release.
         if (event.type == KEYEV_DOWN && active_key != 0) {
-            if (save_and_exit_on_release)
+            if (action_on_release != SessionAction::none)
                 continue;
             deferred_press = event;
             event.type = KEYEV_UP;
@@ -620,8 +619,9 @@ int main()
             }
         } else if (event.type == KEYEV_UP && event.key == active_key) {
             active_key = 0;
-            if (save_and_exit_on_release) {
-                save_and_exit_on_release = false;
+            if (action_on_release != SessionAction::none) {
+                const SessionAction action = action_on_release;
+                action_on_release = SessionAction::none;
                 shifted = false;
                 const SessionSave result = save_session();
                 if (result != SessionSave::saved) {
@@ -629,15 +629,20 @@ int main()
                     continue;
                 }
 
-                // Keep gint's menu handoff. If Casio resumes this add-in,
-                // run the same loader used by a fresh launch.
                 sleep_ms(32);
                 clearevents();
+                if (action == SessionAction::suspend) {
+                    suspend_until_wake();
+                    redraw();
+                    continue;
+                }
+
+                // If Casio reselects this instance, use the same loader
+                // as a fresh launch.
                 // Casio can display the submitted frame before CG42 redraws.
                 dclear(C_WHITE);
                 dupdate();
-                timer_menu_trace trace{};
-                cg42_timer_menu(&trace);
+                cg42_timer_menu();
                 shell_menu = ShellMenu::none;
                 units = UnitsMenu{};
                 const SessionLoad restored = load_session(true);
@@ -664,7 +669,7 @@ int main()
             if (!released_shift || shell_menu != menu_before_release)
                 redraw();
         } else if (event.type == KEYEV_DOWN) {
-            if (shifted && event.key == cg50_exit) {
+            if (shifted && (event.key == cg50_exit || event.key == KEY_ACON)) {
                 shifted = false;
                 active_key = event.key;
                 enqueued = true;
@@ -706,7 +711,8 @@ int main()
                 // Free42 also stores its display bitmap in the session.
                 if (refresh_display)
                     redisplay();
-                save_and_exit_on_release = true;
+                action_on_release = event.key == KEY_ACON
+                    ? SessionAction::suspend : SessionAction::menu;
                 continue;
             }
             if (event.key == cg50_shift) {
@@ -721,18 +727,6 @@ int main()
                 shifted = false;
                 enqueued = true;
                 active_key = event.key;
-                redraw();
-                continue;
-            }
-            if (event.key == KEY_ACON && shifted) {
-                shifted = false;
-                if (off_notice_timer >= 0 && !off_notice_expired)
-                    timer_stop(off_notice_timer);
-                off_notice_expired = 0;
-                off_notice_timer = timer_configure(TIMER_ANY, 1000000,
-                    GINT_CALL(wake_for_timer, &off_notice_expired));
-                if (off_notice_timer >= 0)
-                    timer_start(off_notice_timer);
                 redraw();
                 continue;
             }
@@ -996,7 +990,7 @@ void shell_request_timeout3(int delay)
     clear_timeout();
     // The interrupt only sets a flag. The event loop calls Free42.
     timeout_timer = timer_configure(TIMER_ANY, static_cast<uint64_t>(delay) * 1000,
-                                    GINT_CALL(wake_for_timer, &timeout_expired));
+                                    GINT_CALL(wake_for_timeout));
     if (timeout_timer >= 0)
         timer_start(timeout_timer);
     else
